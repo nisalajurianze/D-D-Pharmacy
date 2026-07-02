@@ -1,0 +1,88 @@
+import { Server } from "socket.io";
+import jwt from "jsonwebtoken";
+import { allowedOrigins, env } from "../config/env.js";
+import { User } from "../models/User.js";
+import { ChatConversation } from "../models/ChatConversation.js";
+
+let io;
+
+export function initializeRealtime(server) {
+  io = new Server(server, {
+    cors: {
+      origin: allowedOrigins,
+      credentials: true
+    }
+  });
+
+  io.use(async (socket, next) => {
+    try {
+      const token = readCookie(socket.handshake.headers.cookie, "accessToken");
+      if (!token) return next(new Error("Authentication required"));
+      const payload = jwt.verify(token, env.JWT_SECRET);
+      const user = await User.findById(payload.sub).select("+passwordChangedAt");
+      if (!user || user.status !== "Active") return next(new Error("Account is not active"));
+      const issuedAt = new Date((payload.iat || 0) * 1000);
+      if (user.passwordChangedAt && user.passwordChangedAt > issuedAt) return next(new Error("Token is no longer valid"));
+      socket.user = user;
+      return next();
+    } catch {
+      return next(new Error("Invalid or expired token"));
+    }
+  });
+
+  io.on("connection", (socket) => {
+    socket.join(`user:${socket.user._id}`);
+    if (socket.user.role !== "Customer") socket.join("staff");
+
+    socket.on("chat:join", async ({ conversationId } = {}) => {
+      if (!conversationId || !(await canAccessConversation(socket.user, conversationId))) return;
+      socket.join(`chat:${conversationId}`);
+      socket.emit("chat:joined", { conversationId });
+    });
+
+    socket.on("chat:leave", ({ conversationId } = {}) => {
+      if (conversationId) socket.leave(`chat:${conversationId}`);
+    });
+
+    socket.on("chat:typing", ({ conversationId, typing } = {}) => {
+      if (!conversationId || !socket.rooms.has(`chat:${conversationId}`)) return;
+      socket.to(`chat:${conversationId}`).emit("chat:typing", {
+        conversationId,
+        typing: Boolean(typing),
+        name: socket.user.name,
+        role: socket.user.role
+      });
+    });
+  });
+
+  return io;
+}
+
+export function emitChatUpdated(conversation, event = "chat:updated") {
+  if (!io || !conversation?._id) return;
+  io.to(`chat:${conversation._id}`).emit(event, conversation);
+  if (conversation.customer?._id || conversation.customer) {
+    io.to(`user:${conversation.customer?._id || conversation.customer}`).emit(event, conversation);
+  }
+  io.to("staff").emit(event, conversation);
+}
+
+export function emitChatSeen(conversationId) {
+  if (!io || !conversationId) return;
+  io.to(`chat:${conversationId}`).emit("chat:seen", { conversationId });
+}
+
+async function canAccessConversation(user, conversationId) {
+  const filter = { _id: conversationId };
+  if (user.role === "Customer") filter.customer = user._id;
+  return Boolean(await ChatConversation.exists(filter));
+}
+
+function readCookie(header = "", name) {
+  const prefix = `${name}=`;
+  return header
+    .split(";")
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith(prefix))
+    ?.slice(prefix.length);
+}

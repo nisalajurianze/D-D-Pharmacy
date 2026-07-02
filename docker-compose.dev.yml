@@ -1,0 +1,10 @@
+services:
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    command: npm run dev
+    environment:
+      - NODE_ENV=development
+    volumes:
+      - ./api/src:/app/src

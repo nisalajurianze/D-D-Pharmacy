@@ -1,0 +1,11 @@
+{
+  "services": [
+    {
+      "name": "api",
+      "source": {
+        "path": "api"
+      },
+      "builder": "DOCKERFILE"
+    }
+  ]
+}

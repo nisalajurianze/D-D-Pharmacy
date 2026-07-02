@@ -1,0 +1,394 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/App.jsx");import __vite__cjsImport0_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=48f5404b"; const jsxDEV = __vite__cjsImport0_react_jsxDevRuntime["jsxDEV"];
+import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
+let prevRefreshReg;
+let prevRefreshSig;
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react can't detect preamble. Something is wrong."
+    );
+  }
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("D:/Project phamacy/apps/store/src/App.jsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+import __vite__cjsImport3_react from "/node_modules/.vite/deps/react.js?v=48f5404b"; const Suspense = __vite__cjsImport3_react["Suspense"]; const lazy = __vite__cjsImport3_react["lazy"];
+import { Route, Routes } from "/node_modules/.vite/deps/react-router-dom.js?v=dd655a2d";
+import { Shell } from "/src/components/Shell.jsx";
+const Home = lazy(_c = () => import("/src/pages/Home.jsx").then((m) => ({ default: m.Home })));
+_c2 = Home;
+const Shop = lazy(_c3 = () => import("/src/pages/Shop.jsx").then((m) => ({ default: m.Shop })));
+_c4 = Shop;
+const ProductDetails = lazy(_c5 = () => import("/src/pages/ProductDetails.jsx").then((m) => ({ default: m.ProductDetails })));
+_c6 = ProductDetails;
+const Cart = lazy(_c7 = () => import("/src/pages/Cart.jsx").then((m) => ({ default: m.Cart })));
+_c8 = Cart;
+const Checkout = lazy(_c9 = () => import("/src/pages/Checkout.jsx").then((m) => ({ default: m.Checkout })));
+_c0 = Checkout;
+const PrescriptionUpload = lazy(_c1 = () => import("/src/pages/PrescriptionUpload.jsx").then((m) => ({ default: m.PrescriptionUpload })));
+_c10 = PrescriptionUpload;
+const PrescriptionHistory = lazy(_c11 = () => import("/src/pages/PrescriptionHistory.jsx").then((m) => ({ default: m.PrescriptionHistory })));
+_c12 = PrescriptionHistory;
+const Profile = lazy(_c13 = () => import("/src/pages/Profile.jsx").then((m) => ({ default: m.Profile })));
+_c14 = Profile;
+const OrderDetails = lazy(_c15 = () => import("/src/pages/OrderDetails.jsx").then((m) => ({ default: m.OrderDetails })));
+_c16 = OrderDetails;
+const HealthTips = lazy(_c17 = () => import("/src/pages/HealthTips.jsx").then((m) => ({ default: m.HealthTips })));
+_c18 = HealthTips;
+const ChatHistory = lazy(_c19 = () => import("/src/pages/ChatHistory.jsx").then((m) => ({ default: m.ChatHistory })));
+_c20 = ChatHistory;
+const ChatSupport = lazy(_c21 = () => import("/src/pages/ChatSupport.jsx").then((m) => ({ default: m.ChatSupport })));
+_c22 = ChatSupport;
+const Notifications = lazy(_c23 = () => import("/src/pages/Notifications.jsx").then((m) => ({ default: m.Notifications })));
+_c24 = Notifications;
+const ProductQuestions = lazy(_c25 = () => import("/src/pages/ProductQuestions.jsx").then((m) => ({ default: m.ProductQuestions })));
+_c26 = ProductQuestions;
+const Reviews = lazy(_c27 = () => import("/src/pages/Reviews.jsx").then((m) => ({ default: m.Reviews })));
+_c28 = Reviews;
+const Complaints = lazy(_c29 = () => import("/src/pages/Complaints.jsx").then((m) => ({ default: m.Complaints })));
+_c30 = Complaints;
+const Login = lazy(_c31 = () => import("/src/pages/Login.jsx").then((m) => ({ default: m.Login })));
+_c32 = Login;
+const ForgotPassword = lazy(_c33 = () => import("/src/pages/PasswordReset.jsx").then((m) => ({ default: m.ForgotPassword })));
+_c34 = ForgotPassword;
+const ResetPassword = lazy(_c35 = () => import("/src/pages/PasswordReset.jsx").then((m) => ({ default: m.ResetPassword })));
+_c36 = ResetPassword;
+const StaticPages = () => import("/src/pages/StaticPages.jsx");
+_c37 = StaticPages;
+const About = lazy(_c38 = () => StaticPages().then((m) => ({ default: m.About })));
+_c39 = About;
+const Contact = lazy(_c40 = () => StaticPages().then((m) => ({ default: m.Contact })));
+_c41 = Contact;
+const FAQ = lazy(_c42 = () => StaticPages().then((m) => ({ default: m.FAQ })));
+_c43 = FAQ;
+const Privacy = lazy(_c44 = () => StaticPages().then((m) => ({ default: m.Privacy })));
+_c45 = Privacy;
+const Terms = lazy(_c46 = () => StaticPages().then((m) => ({ default: m.Terms })));
+_c47 = Terms;
+const NotFound = lazy(_c48 = () => StaticPages().then((m) => ({ default: m.NotFound })));
+_c49 = NotFound;
+export function App() {
+  return /* @__PURE__ */ jsxDEV(Suspense, { fallback: /* @__PURE__ */ jsxDEV("div", { className: "page section-shell", children: /* @__PURE__ */ jsxDEV("div", { className: "skeleton-line" }, void 0, false, {
+    fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+    lineNumber: 53,
+    columnNumber: 61
+  }, this) }, void 0, false, {
+    fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+    lineNumber: 53,
+    columnNumber: 25
+  }, this), children: /* @__PURE__ */ jsxDEV(Routes, { children: /* @__PURE__ */ jsxDEV(Route, { element: /* @__PURE__ */ jsxDEV(Shell, {}, void 0, false, {
+    fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+    lineNumber: 55,
+    columnNumber: 26
+  }, this), children: [
+    /* @__PURE__ */ jsxDEV(Route, { index: true, element: /* @__PURE__ */ jsxDEV(Home, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 56,
+      columnNumber: 34
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 56,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/shop", element: /* @__PURE__ */ jsxDEV(Shop, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 57,
+      columnNumber: 41
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 57,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/products/:idOrSlug", element: /* @__PURE__ */ jsxDEV(ProductDetails, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 58,
+      columnNumber: 55
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 58,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/cart", element: /* @__PURE__ */ jsxDEV(Cart, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 59,
+      columnNumber: 41
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 59,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/checkout", element: /* @__PURE__ */ jsxDEV(Checkout, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 60,
+      columnNumber: 45
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 60,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/chat", element: /* @__PURE__ */ jsxDEV(ChatSupport, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 61,
+      columnNumber: 41
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 61,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/chat/:id", element: /* @__PURE__ */ jsxDEV(ChatHistory, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 62,
+      columnNumber: 45
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 62,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/prescription", element: /* @__PURE__ */ jsxDEV(PrescriptionUpload, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 63,
+      columnNumber: 49
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 63,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/prescription/history", element: /* @__PURE__ */ jsxDEV(PrescriptionHistory, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 64,
+      columnNumber: 57
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 64,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/profile", element: /* @__PURE__ */ jsxDEV(Profile, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 65,
+      columnNumber: 44
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 65,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/orders/:id", element: /* @__PURE__ */ jsxDEV(OrderDetails, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 66,
+      columnNumber: 47
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 66,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/notifications", element: /* @__PURE__ */ jsxDEV(Notifications, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 67,
+      columnNumber: 50
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 67,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/product-questions", element: /* @__PURE__ */ jsxDEV(ProductQuestions, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 68,
+      columnNumber: 54
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 68,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/reviews", element: /* @__PURE__ */ jsxDEV(Reviews, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 69,
+      columnNumber: 44
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 69,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/complaints", element: /* @__PURE__ */ jsxDEV(Complaints, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 70,
+      columnNumber: 47
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 70,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/health-tips", element: /* @__PURE__ */ jsxDEV(HealthTips, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 71,
+      columnNumber: 48
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 71,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/about", element: /* @__PURE__ */ jsxDEV(About, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 72,
+      columnNumber: 42
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 72,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/contact", element: /* @__PURE__ */ jsxDEV(Contact, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 73,
+      columnNumber: 44
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 73,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/faq", element: /* @__PURE__ */ jsxDEV(FAQ, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 74,
+      columnNumber: 40
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 74,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/login", element: /* @__PURE__ */ jsxDEV(Login, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 75,
+      columnNumber: 42
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 75,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/forgot-password", element: /* @__PURE__ */ jsxDEV(ForgotPassword, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 76,
+      columnNumber: 52
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 76,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/reset-password", element: /* @__PURE__ */ jsxDEV(ResetPassword, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 77,
+      columnNumber: 51
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 77,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/privacy", element: /* @__PURE__ */ jsxDEV(Privacy, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 78,
+      columnNumber: 44
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 78,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "/terms", element: /* @__PURE__ */ jsxDEV(Terms, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 79,
+      columnNumber: 42
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 79,
+      columnNumber: 12
+    }, this),
+    /* @__PURE__ */ jsxDEV(Route, { path: "*", element: /* @__PURE__ */ jsxDEV(NotFound, {}, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 80,
+      columnNumber: 37
+    }, this) }, void 0, false, {
+      fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+      lineNumber: 80,
+      columnNumber: 12
+    }, this)
+  ] }, void 0, true, {
+    fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+    lineNumber: 55,
+    columnNumber: 10
+  }, this) }, void 0, false, {
+    fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+    lineNumber: 54,
+    columnNumber: 7
+  }, this) }, void 0, false, {
+    fileName: "D:/Project phamacy/apps/store/src/App.jsx",
+    lineNumber: 53,
+    columnNumber: 5
+  }, this);
+}
+_c50 = App;
+var _c, _c2, _c3, _c4, _c5, _c6, _c7, _c8, _c9, _c0, _c1, _c10, _c11, _c12, _c13, _c14, _c15, _c16, _c17, _c18, _c19, _c20, _c21, _c22, _c23, _c24, _c25, _c26, _c27, _c28, _c29, _c30, _c31, _c32, _c33, _c34, _c35, _c36, _c37, _c38, _c39, _c40, _c41, _c42, _c43, _c44, _c45, _c46, _c47, _c48, _c49, _c50;
+$RefreshReg$(_c, "Home$lazy");
+$RefreshReg$(_c2, "Home");
+$RefreshReg$(_c3, "Shop$lazy");
+$RefreshReg$(_c4, "Shop");
+$RefreshReg$(_c5, "ProductDetails$lazy");
+$RefreshReg$(_c6, "ProductDetails");
+$RefreshReg$(_c7, "Cart$lazy");
+$RefreshReg$(_c8, "Cart");
+$RefreshReg$(_c9, "Checkout$lazy");
+$RefreshReg$(_c0, "Checkout");
+$RefreshReg$(_c1, "PrescriptionUpload$lazy");
+$RefreshReg$(_c10, "PrescriptionUpload");
+$RefreshReg$(_c11, "PrescriptionHistory$lazy");
+$RefreshReg$(_c12, "PrescriptionHistory");
+$RefreshReg$(_c13, "Profile$lazy");
+$RefreshReg$(_c14, "Profile");
+$RefreshReg$(_c15, "OrderDetails$lazy");
+$RefreshReg$(_c16, "OrderDetails");
+$RefreshReg$(_c17, "HealthTips$lazy");
+$RefreshReg$(_c18, "HealthTips");
+$RefreshReg$(_c19, "ChatHistory$lazy");
+$RefreshReg$(_c20, "ChatHistory");
+$RefreshReg$(_c21, "ChatSupport$lazy");
+$RefreshReg$(_c22, "ChatSupport");
+$RefreshReg$(_c23, "Notifications$lazy");
+$RefreshReg$(_c24, "Notifications");
+$RefreshReg$(_c25, "ProductQuestions$lazy");
+$RefreshReg$(_c26, "ProductQuestions");
+$RefreshReg$(_c27, "Reviews$lazy");
+$RefreshReg$(_c28, "Reviews");
+$RefreshReg$(_c29, "Complaints$lazy");
+$RefreshReg$(_c30, "Complaints");
+$RefreshReg$(_c31, "Login$lazy");
+$RefreshReg$(_c32, "Login");
+$RefreshReg$(_c33, "ForgotPassword$lazy");
+$RefreshReg$(_c34, "ForgotPassword");
+$RefreshReg$(_c35, "ResetPassword$lazy");
+$RefreshReg$(_c36, "ResetPassword");
+$RefreshReg$(_c37, "StaticPages");
+$RefreshReg$(_c38, "About$lazy");
+$RefreshReg$(_c39, "About");
+$RefreshReg$(_c40, "Contact$lazy");
+$RefreshReg$(_c41, "Contact");
+$RefreshReg$(_c42, "FAQ$lazy");
+$RefreshReg$(_c43, "FAQ");
+$RefreshReg$(_c44, "Privacy$lazy");
+$RefreshReg$(_c45, "Privacy");
+$RefreshReg$(_c46, "Terms$lazy");
+$RefreshReg$(_c47, "Terms");
+$RefreshReg$(_c48, "NotFound$lazy");
+$RefreshReg$(_c49, "NotFound");
+$RefreshReg$(_c50, "App");
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("D:/Project phamacy/apps/store/src/App.jsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("D:/Project phamacy/apps/store/src/App.jsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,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QyxNQUFBRSxNQUFBRSxNQUFBQyxNQUFBRSxNQUFBQyxNQUFBRSxNQUFBQyxNQUFBRSxNQUFBQyxNQUFBRSxNQUFBQyxNQUFBRSxNQUFBQyxNQUFBRTtBQUFBLGFBQUFoRixJQUFBO0FBQUEsYUFBQUksS0FBQTtBQUFBLGFBQUFFLEtBQUE7QUFBQSxhQUFBQyxLQUFBO0FBQUEsYUFBQUUsS0FBQTtBQUFBLGFBQUFDLEtBQUE7QUFBQSxhQUFBRSxLQUFBO0FBQUEsYUFBQUMsS0FBQTtBQUFBLGFBQUFFLEtBQUE7QUFBQSxhQUFBQyxLQUFBO0FBQUEsYUFBQUUsS0FBQTtBQUFBLGFBQUFDLE1BQUE7QUFBQSxhQUFBRSxNQUFBO0FBQUEsYUFBQUMsTUFBQTtBQUFBLGFBQUFFLE1BQUE7QUFBQSxhQUFBQyxNQUFBO0FBQUEsYUFBQUUsTUFBQTtBQUFBLGFBQUFDLE1BQUE7QUFBQSxhQUFBRSxNQUFBO0FBQUEsYUFBQUMsTUFBQTtBQUFBLGFBQUFFLE1BQUE7QUFBQSxhQUFBQyxNQUFBO0FBQUEsYUFBQUUsTUFBQTtBQUFBLGFBQUFDLE1BQUE7QUFBQSxhQUFBRSxNQUFBO0FBQUEsYUFBQUMsTUFBQTtBQUFBLGFBQUFFLE1BQUE7QUFBQSxhQUFBQyxNQUFBO0FBQUEsYUFBQUUsTUFBQTtBQUFBLGFBQUFDLE1BQUE7QUFBQSxhQUFBRSxNQUFBO0FBQUEsYUFBQUMsTUFBQTtBQUFBLGFBQUFFLE1BQUE7QUFBQSxhQUFBQyxNQUFBO0FBQUEsYUFBQUUsTUFBQTtBQUFBLGFBQUFDLE1BQUE7QUFBQSxhQUFBRSxNQUFBO0FBQUEsYUFBQUMsTUFBQTtBQUFBLGFBQUFFLE1BQUE7QUFBQSxhQUFBRSxNQUFBO0FBQUEsYUFBQUMsTUFBQTtBQUFBLGFBQUFFLE1BQUE7QUFBQSxhQUFBQyxNQUFBO0FBQUEsYUFBQUUsTUFBQTtBQUFBLGFBQUFDLE1BQUE7QUFBQSxhQUFBRSxNQUFBO0FBQUEsYUFBQUMsTUFBQTtBQUFBLGFBQUFFLE1BQUE7QUFBQSxhQUFBQyxNQUFBO0FBQUEsYUFBQUUsTUFBQTtBQUFBLGFBQUFDLE1BQUE7QUFBQSxhQUFBRSxNQUFBIiwibmFtZXMiOlsiU3VzcGVuc2UiLCJsYXp5IiwiUm91dGUiLCJSb3V0ZXMiLCJTaGVsbCIsIkhvbWUiLCJfYyIsInRoZW4iLCJtIiwiZGVmYXVsdCIsIl9jMiIsIlNob3AiLCJfYzMiLCJfYzQiLCJQcm9kdWN0RGV0YWlscyIsIl9jNSIsIl9jNiIsIkNhcnQiLCJfYzciLCJfYzgiLCJDaGVja291dCIsIl9jOSIsIl9jMCIsIlByZXNjcmlwdGlvblVwbG9hZCIsIl9jMSIsIl9jMTAiLCJQcmVzY3JpcHRpb25IaXN0b3J5IiwiX2MxMSIsIl9jMTIiLCJQcm9maWxlIiwiX2MxMyIsIl9jMTQiLCJPcmRlckRldGFpbHMiLCJfYzE1IiwiX2MxNiIsIkhlYWx0aFRpcHMiLCJfYzE3IiwiX2MxOCIsIkNoYXRIaXN0b3J5IiwiX2MxOSIsIl9jMjAiLCJDaGF0U3VwcG9ydCIsIl9jMjEiLCJfYzIyIiwiTm90aWZpY2F0aW9ucyIsIl9jMjMiLCJfYzI0IiwiUHJvZHVjdFF1ZXN0aW9ucyIsIl9jMjUiLCJfYzI2IiwiUmV2aWV3cyIsIl9jMjciLCJfYzI4IiwiQ29tcGxhaW50cyIsIl9jMjkiLCJfYzMwIiwiTG9naW4iLCJfYzMxIiwiX2MzMiIsIkZvcmdvdFBhc3N3b3JkIiwiX2MzMyIsIl9jMzQiLCJSZXNldFBhc3N3b3JkIiwiX2MzNSIsIl9jMzYiLCJTdGF0aWNQYWdlcyIsIl9jMzciLCJBYm91dCIsIl9jMzgiLCJfYzM5IiwiQ29udGFjdCIsIl9jNDAiLCJfYzQxIiwiRkFRIiwiX2M0MiIsIl9jNDMiLCJQcml2YWN5IiwiX2M0NCIsIl9jNDUiLCJUZXJtcyIsIl9jNDYiLCJfYzQ3IiwiTm90Rm91bmQiLCJfYzQ4IiwiX2M0OSIsIkFwcCIsIl9jNTAiXSwiaWdub3JlTGlzdCI6W10sInNvdXJjZXMiOlsiQXBwLmpzeCJdLCJzb3VyY2VzQ29udGVudCI6WyJpbXBvcnQgeyBTdXNwZW5zZSwgbGF6eSB9IGZyb20gXCJyZWFjdFwiO1xuaW1wb3J0IHsgUm91dGUsIFJvdXRlcyB9IGZyb20gXCJyZWFjdC1yb3V0ZXItZG9tXCI7XG5pbXBvcnQgeyBTaGVsbCB9IGZyb20gXCIuL2NvbXBvbmVudHMvU2hlbGwuanN4XCI7XG5cbmNvbnN0IEhvbWUgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvSG9tZS5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5Ib21lIH0pKSk7XG5jb25zdCBTaG9wID0gbGF6eSgoKSA9PiBpbXBvcnQoXCIuL3BhZ2VzL1Nob3AuanN4XCIpLnRoZW4oKG0pID0+ICh7IGRlZmF1bHQ6IG0uU2hvcCB9KSkpO1xuY29uc3QgUHJvZHVjdERldGFpbHMgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvUHJvZHVjdERldGFpbHMuanN4XCIpLnRoZW4oKG0pID0+ICh7IGRlZmF1bHQ6IG0uUHJvZHVjdERldGFpbHMgfSkpKTtcbmNvbnN0IENhcnQgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvQ2FydC5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5DYXJ0IH0pKSk7XG5jb25zdCBDaGVja291dCA9IGxhenkoKCkgPT4gaW1wb3J0KFwiLi9wYWdlcy9DaGVja291dC5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5DaGVja291dCB9KSkpO1xuY29uc3QgUHJlc2NyaXB0aW9uVXBsb2FkID0gbGF6eSgoKSA9PiBpbXBvcnQoXCIuL3BhZ2VzL1ByZXNjcmlwdGlvblVwbG9hZC5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5QcmVzY3JpcHRpb25VcGxvYWQgfSkpKTtcbmNvbnN0IFByZXNjcmlwdGlvbkhpc3RvcnkgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvUHJlc2NyaXB0aW9uSGlzdG9yeS5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5QcmVzY3JpcHRpb25IaXN0b3J5IH0pKSk7XG5jb25zdCBQcm9maWxlID0gbGF6eSgoKSA9PiBpbXBvcnQoXCIuL3BhZ2VzL1Byb2ZpbGUuanN4XCIpLnRoZW4oKG0pID0+ICh7IGRlZmF1bHQ6IG0uUHJvZmlsZSB9KSkpO1xuY29uc3QgT3JkZXJEZXRhaWxzID0gbGF6eSgoKSA9PiBpbXBvcnQoXCIuL3BhZ2VzL09yZGVyRGV0YWlscy5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5PcmRlckRldGFpbHMgfSkpKTtcbmNvbnN0IEhlYWx0aFRpcHMgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvSGVhbHRoVGlwcy5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5IZWFsdGhUaXBzIH0pKSk7XG5jb25zdCBDaGF0SGlzdG9yeSA9IGxhenkoKCkgPT4gaW1wb3J0KFwiLi9wYWdlcy9DaGF0SGlzdG9yeS5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5DaGF0SGlzdG9yeSB9KSkpO1xuY29uc3QgQ2hhdFN1cHBvcnQgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvQ2hhdFN1cHBvcnQuanN4XCIpLnRoZW4oKG0pID0+ICh7IGRlZmF1bHQ6IG0uQ2hhdFN1cHBvcnQgfSkpKTtcbmNvbnN0IE5vdGlmaWNhdGlvbnMgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvTm90aWZpY2F0aW9ucy5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5Ob3RpZmljYXRpb25zIH0pKSk7XG5jb25zdCBQcm9kdWN0UXVlc3Rpb25zID0gbGF6eSgoKSA9PiBpbXBvcnQoXCIuL3BhZ2VzL1Byb2R1Y3RRdWVzdGlvbnMuanN4XCIpLnRoZW4oKG0pID0+ICh7IGRlZmF1bHQ6IG0uUHJvZHVjdFF1ZXN0aW9ucyB9KSkpO1xuY29uc3QgUmV2aWV3cyA9IGxhenkoKCkgPT4gaW1wb3J0KFwiLi9wYWdlcy9SZXZpZXdzLmpzeFwiKS50aGVuKChtKSA9PiAoeyBkZWZhdWx0OiBtLlJldmlld3MgfSkpKTtcbmNvbnN0IENvbXBsYWludHMgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvQ29tcGxhaW50cy5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5Db21wbGFpbnRzIH0pKSk7XG5jb25zdCBMb2dpbiA9IGxhenkoKCkgPT4gaW1wb3J0KFwiLi9wYWdlcy9Mb2dpbi5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5Mb2dpbiB9KSkpO1xuY29uc3QgRm9yZ290UGFzc3dvcmQgPSBsYXp5KCgpID0+IGltcG9ydChcIi4vcGFnZXMvUGFzc3dvcmRSZXNldC5qc3hcIikudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5Gb3Jnb3RQYXNzd29yZCB9KSkpO1xuY29uc3QgUmVzZXRQYXNzd29yZCA9IGxhenkoKCkgPT4gaW1wb3J0KFwiLi9wYWdlcy9QYXNzd29yZFJlc2V0LmpzeFwiKS50aGVuKChtKSA9PiAoeyBkZWZhdWx0OiBtLlJlc2V0UGFzc3dvcmQgfSkpKTtcbmNvbnN0IFN0YXRpY1BhZ2VzID0gKCkgPT4gaW1wb3J0KFwiLi9wYWdlcy9TdGF0aWNQYWdlcy5qc3hcIik7XG5jb25zdCBBYm91dCA9IGxhenkoKCkgPT4gU3RhdGljUGFnZXMoKS50aGVuKChtKSA9PiAoeyBkZWZhdWx0OiBtLkFib3V0IH0pKSk7XG5jb25zdCBDb250YWN0ID0gbGF6eSgoKSA9PiBTdGF0aWNQYWdlcygpLnRoZW4oKG0pID0+ICh7IGRlZmF1bHQ6IG0uQ29udGFjdCB9KSkpO1xuY29uc3QgRkFRID0gbGF6eSgoKSA9PiBTdGF0aWNQYWdlcygpLnRoZW4oKG0pID0+ICh7IGRlZmF1bHQ6IG0uRkFRIH0pKSk7XG5jb25zdCBQcml2YWN5ID0gbGF6eSgoKSA9PiBTdGF0aWNQYWdlcygpLnRoZW4oKG0pID0+ICh7IGRlZmF1bHQ6IG0uUHJpdmFjeSB9KSkpO1xuY29uc3QgVGVybXMgPSBsYXp5KCgpID0+IFN0YXRpY1BhZ2VzKCkudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5UZXJtcyB9KSkpO1xuY29uc3QgTm90Rm91bmQgPSBsYXp5KCgpID0+IFN0YXRpY1BhZ2VzKCkudGhlbigobSkgPT4gKHsgZGVmYXVsdDogbS5Ob3RGb3VuZCB9KSkpO1xuXG5leHBvcnQgZnVuY3Rpb24gQXBwKCkge1xuICByZXR1cm4gKFxuICAgIDxTdXNwZW5zZSBmYWxsYmFjaz17PGRpdiBjbGFzc05hbWU9XCJwYWdlIHNlY3Rpb24tc2hlbGxcIj48ZGl2IGNsYXNzTmFtZT1cInNrZWxldG9uLWxpbmVcIiAvPjwvZGl2Pn0+XG4gICAgICA8Um91dGVzPlxuICAgICAgICAgPFJvdXRlIGVsZW1lbnQ9ezxTaGVsbCAvPn0+XG4gICAgICAgICAgIDxSb3V0ZSBpbmRleCBlbGVtZW50PXs8SG9tZSAvPn0gLz5cbiAgICAgICAgICAgPFJvdXRlIHBhdGg9XCIvc2hvcFwiIGVsZW1lbnQ9ezxTaG9wIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9wcm9kdWN0cy86aWRPclNsdWdcIiBlbGVtZW50PXs8UHJvZHVjdERldGFpbHMgLz59IC8+XG4gICAgICAgICAgIDxSb3V0ZSBwYXRoPVwiL2NhcnRcIiBlbGVtZW50PXs8Q2FydCAvPn0gLz5cbiAgICAgICAgICAgPFJvdXRlIHBhdGg9XCIvY2hlY2tvdXRcIiBlbGVtZW50PXs8Q2hlY2tvdXQgLz59IC8+XG4gICAgICAgICAgIDxSb3V0ZSBwYXRoPVwiL2NoYXRcIiBlbGVtZW50PXs8Q2hhdFN1cHBvcnQgLz59IC8+XG4gICAgICAgICAgIDxSb3V0ZSBwYXRoPVwiL2NoYXQvOmlkXCIgZWxlbWVudD17PENoYXRIaXN0b3J5IC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9wcmVzY3JpcHRpb25cIiBlbGVtZW50PXs8UHJlc2NyaXB0aW9uVXBsb2FkIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9wcmVzY3JpcHRpb24vaGlzdG9yeVwiIGVsZW1lbnQ9ezxQcmVzY3JpcHRpb25IaXN0b3J5IC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9wcm9maWxlXCIgZWxlbWVudD17PFByb2ZpbGUgLz59IC8+XG4gICAgICAgICAgIDxSb3V0ZSBwYXRoPVwiL29yZGVycy86aWRcIiBlbGVtZW50PXs8T3JkZXJEZXRhaWxzIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9ub3RpZmljYXRpb25zXCIgZWxlbWVudD17PE5vdGlmaWNhdGlvbnMgLz59IC8+XG4gICAgICAgICAgIDxSb3V0ZSBwYXRoPVwiL3Byb2R1Y3QtcXVlc3Rpb25zXCIgZWxlbWVudD17PFByb2R1Y3RRdWVzdGlvbnMgLz59IC8+XG4gICAgICAgICAgIDxSb3V0ZSBwYXRoPVwiL3Jldmlld3NcIiBlbGVtZW50PXs8UmV2aWV3cyAvPn0gLz5cbiAgICAgICAgICAgPFJvdXRlIHBhdGg9XCIvY29tcGxhaW50c1wiIGVsZW1lbnQ9ezxDb21wbGFpbnRzIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9oZWFsdGgtdGlwc1wiIGVsZW1lbnQ9ezxIZWFsdGhUaXBzIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9hYm91dFwiIGVsZW1lbnQ9ezxBYm91dCAvPn0gLz5cbiAgICAgICAgICAgPFJvdXRlIHBhdGg9XCIvY29udGFjdFwiIGVsZW1lbnQ9ezxDb250YWN0IC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9mYXFcIiBlbGVtZW50PXs8RkFRIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9sb2dpblwiIGVsZW1lbnQ9ezxMb2dpbiAvPn0gLz5cbiAgICAgICAgICAgPFJvdXRlIHBhdGg9XCIvZm9yZ290LXBhc3N3b3JkXCIgZWxlbWVudD17PEZvcmdvdFBhc3N3b3JkIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9yZXNldC1wYXNzd29yZFwiIGVsZW1lbnQ9ezxSZXNldFBhc3N3b3JkIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIi9wcml2YWN5XCIgZWxlbWVudD17PFByaXZhY3kgLz59IC8+XG4gICAgICAgICAgIDxSb3V0ZSBwYXRoPVwiL3Rlcm1zXCIgZWxlbWVudD17PFRlcm1zIC8+fSAvPlxuICAgICAgICAgICA8Um91dGUgcGF0aD1cIipcIiBlbGVtZW50PXs8Tm90Rm91bmQgLz59IC8+XG4gICAgICAgICA8L1JvdXRlPlxuICAgICAgPC9Sb3V0ZXM+XG4gICAgPC9TdXNwZW5zZT5cbiAgKTtcbn1cbiJdLCJmaWxlIjoiRDovUHJvamVjdCBwaGFtYWN5L2FwcHMvc3RvcmUvc3JjL0FwcC5qc3gifQ==

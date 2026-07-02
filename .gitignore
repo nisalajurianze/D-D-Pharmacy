@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+.env
+.env.docker
+.env.local
+.env.*.local
+.cache/
+.tmp-smoke/
+.tmp-local-run/
+.tmp-runtime/
+.codex-logs/
+api/src/config/vapid_keys.json
+npm-debug.log*
+Dockerfile.local
+.DS_Store
+*.log

@@ -1,0 +1,24 @@
+{
+  "name": "Premium Pharmacy",
+  "short_name": "Pharmacy",
+  "description": "Shop pharmacy essentials, upload prescriptions, view orders, and contact support.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d7a928",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Upload Prescription", "url": "/prescription" },
+    { "name": "Shop Products", "url": "/shop" },
+    { "name": "View Orders", "url": "/profile" },
+    { "name": "Contact Pharmacy", "url": "/contact" },
+    { "name": "Chat Support", "url": "/chat" }
+  ]
+}

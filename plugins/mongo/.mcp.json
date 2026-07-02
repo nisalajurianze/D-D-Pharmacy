@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "mongo": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "mongodb-mcp-server@latest",
+        "--readOnly"
+      ],
+      "env": {
+        "MDB_MCP_READ_ONLY": "true",
+        "MDB_MCP_CONNECTION_STRING": "mongodb://127.0.0.1:27017/premium_pharmacy"
+      },
+      "note": "Uses MongoDB's official MCP server in read-only mode. Replace MDB_MCP_CONNECTION_STRING with a read-only MongoDB user for Atlas or production."
+    }
+  }
+}

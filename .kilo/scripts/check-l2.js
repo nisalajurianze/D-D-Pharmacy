@@ -1,0 +1,12 @@
+const fs = require('fs');
+const f = 'D:\\Project phamacy\\apps\\store\\src\\pages\\Home.jsx';
+const c = fs.readFileSync(f, 'utf8');
+const lines = c.split('\n');
+const line66 = lines[65];
+console.log('Full line 66 hex:');
+console.log(line66.split('').map(ch => ch.charCodeAt(0).toString(16).padStart(2,'0')).slice(0, 100).join(' '));
+console.log('');
+console.log('Full line 66 text:');
+console.log(JSON.stringify(line66));
+console.log('Line 66 starts with spaces count:', line66.search(/\S/));
+console.log('Line 66 ch[16] =', line66.charCodeAt(16).toString(16), '=', line66[16]);

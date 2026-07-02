@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Premium Pharmacy",
+    "slug": "premium-pharmacy",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-notifications",
+      "expo-secure-store"
+    ],
+    "extra": {
+      "apiUrl": "http://localhost:5001/api"
+    }
+  }
+}

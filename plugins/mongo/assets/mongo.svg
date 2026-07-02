@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">MongoDB Plugin</title>
+  <desc id="desc">A simple green leaf mark for the MongoDB plugin.</desc>
+  <rect width="128" height="128" rx="28" fill="#001E2B"/>
+  <path d="M69.2 18.5c12.7 11.2 23.7 27.3 23.7 48.4 0 21.8-12.1 37.8-25.8 44.9-1.8.9-4 .9-5.8 0-13.7-7.1-25.8-23.1-25.8-44.9 0-21.1 11-37.2 23.7-48.4 2.8-2.5 7.2-2.5 10 0Z" fill="#00ED64"/>
+  <path d="M64.2 106.5c-1.1-16.9-.4-34.5 2.4-52.7.5-3.2 1.1-6.3 1.8-9.4" fill="none" stroke="#001E2B" stroke-width="6" stroke-linecap="round"/>
+</svg>

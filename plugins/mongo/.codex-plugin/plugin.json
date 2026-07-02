@@ -1,0 +1,46 @@
+{
+  "name": "mongo",
+  "version": "0.1.0",
+  "description": "MongoDB context plugin for Codex using the official MongoDB MCP Server in read-only mode.",
+  "author": {
+    "name": "[TODO: Author Name]",
+    "email": "[TODO: author@example.com]",
+    "url": "[TODO: https://github.com/author]"
+  },
+  "homepage": "https://www.mongodb.com/products/tools/mcp-server",
+  "repository": "[TODO: https://github.com/author/mongo-plugin]",
+  "license": "[TODO: MIT]",
+  "keywords": [
+    "mongodb",
+    "mongo",
+    "mcp",
+    "database",
+    "atlas"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "MongoDB",
+    "shortDescription": "Inspect MongoDB safely with MCP",
+    "longDescription": "Adds MongoDB database context to Codex through the official MongoDB MCP Server. The default config runs in read-only mode against the local premium_pharmacy database and can be reconfigured for Atlas or another deployment using MDB_MCP_CONNECTION_STRING.",
+    "developerName": "[TODO: Developer Name]",
+    "category": "Coding",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Database"
+    ],
+    "websiteURL": "https://www.mongodb.com/products/tools/mcp-server",
+    "privacyPolicyURL": "https://www.mongodb.com/legal/privacy-policy",
+    "termsOfServiceURL": "https://www.mongodb.com/legal/terms-of-use",
+    "defaultPrompt": [
+      "Inspect the MongoDB collections for this app.",
+      "Explain the schema for the products collection.",
+      "Find indexes that would improve pharmacy search."
+    ],
+    "brandColor": "#00ED64",
+    "composerIcon": "./assets/mongo.svg",
+    "logo": "./assets/mongo.svg",
+    "screenshots": []
+  }
+}

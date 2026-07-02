@@ -1,0 +1,87 @@
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: pharmacy-mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - pharmacy-mongo-data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: pharmacy-api
+    ports:
+      - "5001:5000"
+    env_file:
+      - .env.docker
+    environment:
+      - NODE_ENV=development
+      - PORT=5000
+      - MONGODB_URI=mongodb://mongo:27017/pharmacy
+      - LOCAL_MONGODB_URI=mongodb://mongo:27017/pharmacy
+      - API_PUBLIC_URL=http://localhost:5001
+      - INVOICE_VERIFY_BASE_URL=http://localhost:5001/api/invoices/verify
+      - STORE_CLIENT_URL=http://localhost:3000
+      - ADMIN_CLIENT_URL=http://localhost:3002
+      - CORS_EXTRA_ORIGINS=http://localhost:5186,http://localhost:5187
+    volumes:
+      - ./api/src:/app/src
+      - /app/node_modules
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5000/api/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  store:
+    build:
+      context: ./apps/store
+      dockerfile: Dockerfile
+    container_name: pharmacy-store
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - VITE_API_BASE_URL=http://localhost:5001/api
+    volumes:
+      - ./apps/store:/app
+      - /app/node_modules
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  admin:
+    build:
+      context: ./apps/admin
+      dockerfile: Dockerfile
+    container_name: pharmacy-admin
+    ports:
+      - "3002:5174"
+    environment:
+      - NODE_ENV=development
+      - VITE_API_BASE_URL=http://localhost:5001/api
+    volumes:
+      - ./apps/admin:/app
+      - /app/node_modules
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pharmacy-mongo-data:

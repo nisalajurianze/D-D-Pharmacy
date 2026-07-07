@@ -714,7 +714,7 @@ function OrdersList({ orders, loading }) {
     <div className="cart-items">
       {orders.map((order) => (
         <Link className="cart-item" key={order._id} to={`/orders/${order._id}`}>
-          <img src={order.items?.[0]?.image || "/placeholder.svg"} alt="" className="cart-image" />
+          <img src={order.items?.[0]?.image || "/placeholder.jpg"} alt="" className="cart-image" />
           <div className="cart-details">
             <strong>{order.orderNumber}</strong>
             <p>{order.status} - {order.fulfillmentMethod}</p>

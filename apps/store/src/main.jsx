@@ -8,7 +8,9 @@ import { ToastProvider } from "./context/ToastContext.jsx";
 import { ScrollToTop } from "./components/ScrollToTop.jsx";
 import { App } from "./App.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
-import "./premium.css";
+import "./styles/theme.css";
+import "./styles/components.css";
+import "./styles/layout.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

@@ -35,7 +35,7 @@ const defaultHeroProduct = {
 
 function localDemoImage(url) {
   if (!url) return "";
-  if (url === "/placeholder.svg") return "/hero-vitamin-c.jpg";
+  if (url === "/placeholder.jpg") return "/hero-vitamin-c.jpg";
   return url.includes("images.unsplash.com") ? "/hero-vitamin-c.jpg" : url;
 }
 

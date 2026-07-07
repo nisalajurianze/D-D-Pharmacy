@@ -1,10 +1,12 @@
-# Goal: Fix local login 401
+# Goal: Fix broken admin shell layout
 
-- [x] Phase 1: Diagnose
-  - [x] Confirm API DB target/fallback
-  - [x] Check whether demo/local users exist
+- [x] Phase 1: Diagnose current admin render
+  - [x] Compare screenshot symptoms with admin shell CSS/classes
+  - [x] Confirm screenshot includes flattened shell + dashboard cards
 - [x] Phase 2: Fix
-  - [x] Seed local DB if needed
-  - [x] Verify correct demo credentials
+  - [x] Add resilient admin layout fallback CSS
+  - [x] Keep desktop sidebar and mobile drawer behavior intact
 - [x] Phase 3: Verify
-  - [x] Confirm login request returns token for demo user
+  - [x] Build admin app
+  - [x] Browser screenshot desktop/mobile
+  - [x] Mobile drawer opens correctly

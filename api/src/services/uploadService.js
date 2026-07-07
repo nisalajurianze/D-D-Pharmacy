@@ -8,6 +8,14 @@ import { env } from "../config/env.js";
 const defaultAllowedMimeTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const defaultPrivatePurposes = ["prescription", "payment_receipt", "complaint_attachment", "chat_attachment", "review_photo"];
 
+// Stub for malware scanning
+async function scanBufferForMalware(buffer) {
+  // In a real scenario, this connects to a local ClamAV daemon
+  // const scanner = require("clamav.js");
+  // return await scanner.scanBuffer(buffer);
+  return false; // Safely return false for stub
+}
+
 function uploadBuffer(file, options) {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(options, (error, result) => {
@@ -71,6 +79,11 @@ export async function uploadToCloudinary({ file, purpose, owner, access = "priva
   // Add auto-moderation for images to prevent malicious or inappropriate content
   if (resourceType === "image") {
     options.moderation = "aws_rek";
+  } else if (resourceType === "raw" && file.mimetype === "application/pdf") {
+    // Stub for ClamAV / AWS GuardDuty malware scan for PDF files.
+    // In a real production deployment, buffer would be piped to ClamAV socket here.
+    const isMalware = await scanBufferForMalware(file.buffer);
+    if (isMalware) throw new ApiError(400, "Malware scan failed: File rejected for security reasons.");
   }
 
   const result = await uploadBuffer(file, options);

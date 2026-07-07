@@ -33,7 +33,7 @@ export function ProductDetails() {
 
   const images = useMemo(() => {
     const prod = data?.product;
-    return prod?.images?.length ? prod.images : [{ url: "/placeholder.svg" }];
+    return prod?.images?.length ? prod.images : [{ url: "/placeholder.jpg" }];
   }, [data]);
 
   const nextImage = () => {
@@ -98,7 +98,7 @@ export function ProductDetails() {
     stockStatus: selectedVariant.stockStatus,
     selectedVariant
   } : product, [product, selectedVariant]);
-  const activeImageUrl = images[activeImageIndex]?.url || "/placeholder.svg";
+  const activeImageUrl = images[activeImageIndex]?.url || "/placeholder.jpg";
   const mainImage = cloudinaryThumb(activeImageUrl, 900);
   const mainImageSmall = cloudinaryThumb(activeImageUrl, 480);
   const mainImageLarge = cloudinaryThumb(activeImageUrl, 1200);
@@ -291,7 +291,7 @@ export function ProductDetails() {
               fetchPriority="high"
               onError={(event) => {
                 event.currentTarget.srcSet = "";
-                event.currentTarget.src = "/placeholder.svg";
+                event.currentTarget.src = "/placeholder.jpg";
               }}
             />
             {images.length > 1 && (
@@ -316,7 +316,7 @@ export function ProductDetails() {
                     loading="lazy"
                     decoding="async"
                     onError={(event) => {
-                      event.currentTarget.src = "/placeholder.svg";
+                      event.currentTarget.src = "/placeholder.jpg";
                     }}
                   />
                 </button>
@@ -501,10 +501,10 @@ export function ProductDetails() {
             {[selectedPackProduct, ...bundleItems].map((item) => (
               <div className="bundle-item" key={item._id}>
                 <img
-                  src={cloudinaryThumb(item.images?.[0]?.url || "/placeholder.svg", 180)}
+                  src={cloudinaryThumb(item.images?.[0]?.url || "/placeholder.jpg", 180)}
                   alt={item.name}
                   onError={(event) => {
-                    event.currentTarget.src = "/placeholder.svg";
+                    event.currentTarget.src = "/placeholder.jpg";
                   }}
                 />
                 <div>
@@ -635,7 +635,7 @@ export function ProductDetails() {
               className="lightbox-main-img" 
               decoding="async"
               onError={(event) => {
-                event.currentTarget.src = "/placeholder.svg";
+                event.currentTarget.src = "/placeholder.jpg";
               }}
             />
             {images.length > 1 && (
@@ -664,11 +664,11 @@ export function ProductDetails() {
             <div className="modal-body">
               <div className="modal-product-summary">
                 <img
-                  src={images[0]?.url || "/placeholder.svg"}
+                  src={images[0]?.url || "/placeholder.jpg"}
                   alt={product.name}
                   className="modal-product-thumb"
                   onError={(event) => {
-                    event.currentTarget.src = "/placeholder.svg";
+                    event.currentTarget.src = "/placeholder.jpg";
                   }}
                 />
                 <div>

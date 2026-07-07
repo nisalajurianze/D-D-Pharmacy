@@ -203,13 +203,13 @@ export function Navbar() {
 
           <div className="nav-actions">
 
-            <button className="icon-button" type="button" aria-label="Search" onClick={() => setSearchOpen((value) => !value)}>
+            <button className="icon-button" type="button" aria-label="Search" aria-expanded={searchOpen} onClick={() => setSearchOpen((value) => !value)}>
               <PharmacyIcon name="search" size={19} />
             </button>
             <button className="icon-button" type="button" aria-label="Toggle theme" onClick={toggleTheme}>
               {theme === "light" ? <PharmacyIcon name="moon" size={19} /> : <PharmacyIcon name="sun" size={19} />}
             </button>
-            <button className="icon-button cart-icon" type="button" aria-label="Open mini cart" onClick={() => setCartDrawerOpen(true)}>
+            <button className="icon-button cart-icon" type="button" aria-label="Open mini cart" aria-expanded={cartDrawerOpen} onClick={() => setCartDrawerOpen(true)}>
               <PharmacyIcon name="cart" size={19} />
               {count > 0 && <span>{count}</span>}
             </button>
@@ -226,7 +226,7 @@ export function Navbar() {
               </Link>
             )}
 
-            <button className="icon-button mobile-only" type="button" aria-label="Open menu" onClick={() => setOpen((value) => !value)}>
+            <button className="icon-button mobile-only" type="button" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
               {open ? <PharmacyIcon name="x" size={20} /> : <PharmacyIcon name="menu" size={20} />}
             </button>
           </div>
@@ -293,10 +293,10 @@ export function Navbar() {
                 {items.map((item) => (
                   <article className="mini-cart-item" key={`${item._id}:${item.selectedVariant?._id || "base"}`}>
                     <img
-                      src={item.images?.[0]?.url || item.image || "/placeholder.svg"}
+                      src={item.images?.[0]?.url || item.image || "/placeholder.jpg"}
                       alt=""
                       onError={(event) => {
-                        event.currentTarget.src = "/placeholder.svg";
+                        event.currentTarget.src = "/placeholder.jpg";
                       }}
                     />
                     <div>

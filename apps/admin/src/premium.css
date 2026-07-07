@@ -2778,3 +2778,273 @@ td small {
     min-height: 64px;
   }
 }
+
+/* Admin shell hardening: keep the dashboard usable even if earlier cascade/HMR order drifts. */
+.admin-shell {
+  min-height: 100vh !important;
+  display: grid !important;
+  grid-template-columns: 280px minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  background: var(--bg) !important;
+}
+
+.admin-shell > .sidebar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+  width: 280px !important;
+  height: 100vh !important;
+  display: block !important;
+  overflow-y: auto !important;
+  padding: 16px 12px 18px !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: linear-gradient(195deg, #101d31, #07101d) !important;
+  color: #edf4ff !important;
+}
+
+.admin-shell > .sidebar .sidebar-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 8px 8px 14px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.admin-shell > .sidebar .brand {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.admin-shell > .sidebar .brand span:first-child {
+  width: 42px !important;
+  height: 42px !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent)) !important;
+  color: var(--accent-ink) !important;
+}
+
+.admin-shell > .sidebar .brand strong {
+  color: #fff !important;
+  font-size: 0.98rem !important;
+  font-weight: 950 !important;
+  white-space: nowrap !important;
+}
+
+.admin-shell > .sidebar .sidebar-dashboard-link,
+.admin-shell > .sidebar .sidebar-workspace {
+  width: 100% !important;
+  min-height: 46px !important;
+  display: grid !important;
+  align-items: center !important;
+  gap: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  color: rgba(237, 244, 255, 0.88) !important;
+  text-align: left !important;
+  text-decoration: none !important;
+}
+
+.admin-shell > .sidebar .sidebar-dashboard-link {
+  grid-template-columns: 22px minmax(0, 1fr) !important;
+  margin: 12px 0 8px !important;
+  padding: 0 12px !important;
+}
+
+.admin-shell > .sidebar .sidebar-groups {
+  display: grid !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 12px 0 0 !important;
+}
+
+.admin-shell > .sidebar .sidebar-workspace {
+  min-height: 68px !important;
+  grid-template-columns: 24px minmax(0, 1fr) 22px !important;
+  padding: 11px 12px !important;
+}
+
+.admin-shell > .sidebar .sidebar-dashboard-link.active,
+.admin-shell > .sidebar .sidebar-workspace.is-active,
+.admin-shell > .sidebar .sidebar-workspace:hover {
+  border-color: rgba(215, 170, 29, 0.5) !important;
+  background: linear-gradient(135deg, rgba(215, 170, 29, 0.28), rgba(215, 170, 29, 0.07)) !important;
+  color: #fff !important;
+}
+
+.admin-shell > .sidebar .sidebar-workspace > span,
+.admin-shell > .sidebar .sidebar-workspace strong,
+.admin-shell > .sidebar .sidebar-workspace small {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.admin-shell > .sidebar .sidebar-workspace > span {
+  display: grid !important;
+  gap: 3px !important;
+}
+
+.admin-shell > .sidebar .sidebar-workspace strong {
+  color: #f8fbff !important;
+  font-size: 0.84rem !important;
+  font-weight: 950 !important;
+  white-space: nowrap !important;
+}
+
+.admin-shell > .sidebar .sidebar-workspace small {
+  color: rgba(237, 244, 255, 0.58) !important;
+  font-size: 0.68rem !important;
+  font-weight: 740 !important;
+  line-height: 1.28 !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+}
+
+.admin-shell > .admin-main {
+  min-width: 0 !important;
+  display: block !important;
+}
+
+.admin-shell > .admin-main > .topbar {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 30 !important;
+  min-height: 68px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 10px 22px !important;
+  border-bottom: 1px solid var(--line) !important;
+  background: var(--glass) !important;
+  backdrop-filter: blur(16px) !important;
+}
+
+.admin-shell > .admin-main .top-search {
+  flex: 1 1 auto !important;
+  min-width: 180px !important;
+}
+
+.admin-shell > .admin-main .icon-button {
+  flex: 0 0 auto !important;
+}
+
+.admin-shell > .admin-main .user-pill {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  white-space: nowrap !important;
+}
+
+.admin-shell .admin-page {
+  width: min(1560px, 100%) !important;
+  padding: 24px clamp(18px, 3vw, 42px) 54px !important;
+}
+
+.admin-shell .metric-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)) !important;
+  gap: 14px !important;
+}
+
+.admin-shell .metric-card,
+.admin-shell .dashboard-panels article,
+.admin-shell .admin-group-card {
+  display: grid !important;
+  gap: 10px !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--radius-lg) !important;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.admin-shell .metric-card {
+  min-height: 104px !important;
+  padding: 18px !important;
+}
+
+.admin-shell .metric-card span {
+  color: var(--muted) !important;
+  font-size: 0.76rem !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: uppercase !important;
+}
+
+.admin-shell .metric-card strong {
+  color: var(--ink) !important;
+  font-size: 1.65rem !important;
+  font-weight: 950 !important;
+}
+
+.admin-shell .quick-actions,
+.admin-shell .dashboard-panels {
+  display: grid !important;
+  gap: 14px !important;
+}
+
+.admin-shell .quick-actions {
+  grid-template-columns: repeat(auto-fit, minmax(160px, max-content)) !important;
+  margin: 18px 0 !important;
+}
+
+.admin-shell .dashboard-panels {
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr) !important;
+  margin-top: 14px !important;
+}
+
+.admin-shell .dashboard-panels article {
+  padding: 20px !important;
+}
+
+@media (max-width: 1180px) {
+  .admin-shell {
+    grid-template-columns: 1fr !important;
+  }
+
+  .admin-shell > .sidebar {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    width: min(320px, calc(100vw - 36px)) !important;
+    transform: translateX(-104%) !important;
+    transition: transform 220ms var(--ease) !important;
+  }
+
+  .admin-shell > .sidebar.is-open {
+    transform: translateX(0) !important;
+  }
+
+  .admin-shell .mobile-only,
+  .admin-shell .icon-button.mobile-only {
+    display: grid !important;
+  }
+
+  .admin-shell .dashboard-panels {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .admin-shell > .admin-main > .topbar {
+    display: grid !important;
+    grid-template-columns: auto 1fr auto auto !important;
+    padding-inline: 12px !important;
+  }
+
+  .admin-shell > .admin-main .top-search {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+  }
+
+  .admin-shell > .admin-main .user-pill {
+    display: none !important;
+  }
+
+  .admin-shell .admin-page {
+    padding: 18px 12px 28px !important;
+  }
+}

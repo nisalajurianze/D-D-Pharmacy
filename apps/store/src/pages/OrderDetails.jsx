@@ -151,10 +151,10 @@ export function OrderDetails() {
           {order.items?.map((item) => (
             <article className="cart-item" key={item._id}>
               <img
-                src={item.image || "/placeholder.svg"}
+                src={item.image || "/placeholder.jpg"}
                 alt=""
                 onError={(event) => {
-                  event.currentTarget.src = "/placeholder.svg";
+                  event.currentTarget.src = "/placeholder.jpg";
                 }}
               />
               <div>

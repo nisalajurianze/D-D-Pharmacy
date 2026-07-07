@@ -121,10 +121,10 @@ export function Cart() {
               <article className="cart-item" key={item.cartKey || `${item._id}:${item.selectedVariant?._id || "base"}`}>
                 <div className="cart-item-thumb">
                   <img
-                    src={item.images?.[0]?.url || "/placeholder.svg"}
+                    src={item.images?.[0]?.url || "/placeholder.jpg"}
                     alt={item.name}
                     onError={(event) => {
-                      event.currentTarget.src = "/placeholder.svg";
+                      event.currentTarget.src = "/placeholder.jpg";
                     }}
                   />
                 </div>

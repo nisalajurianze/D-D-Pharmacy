@@ -1,0 +1,316 @@
+/* Premium Pharmacy Store - clean mobile-first design system */
+:root {
+  --bg: #f7f8fb;
+  --bg-2: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f3f5f8;
+  --surface-3: #e9edf3;
+  --glass: rgba(255, 255, 255, 0.84);
+  --ink: #090c14;
+  --muted: #667085;
+  --line: rgba(9, 12, 20, 0.1);
+  --accent: #d7aa1d;
+  --accent-2: #f2cc4b;
+  --accent-ink: #171002;
+  --accent-soft: rgba(215, 170, 29, 0.14);
+  --blue: #101b2f;
+  --blue-2: #17263f;
+  --green: #138a5b;
+  --green-soft: rgba(19, 138, 91, 0.13);
+  --danger: #c94141;
+  --danger-soft: rgba(201, 65, 65, 0.13);
+  --warn: #b87906;
+  --warn-soft: rgba(184, 121, 6, 0.14);
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 30px;
+  --max: 1180px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow: 0 18px 56px rgba(14, 23, 38, 0.09);
+  --shadow-strong: 0 26px 80px rgba(14, 23, 38, 0.16);
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  --bg: #070c14;
+  --bg-2: #0c1422;
+  --surface: #101827;
+  --surface-2: #162237;
+  --surface-3: #1d2c45;
+  --glass: rgba(12, 20, 34, 0.86);
+  --ink: #f6f8fc;
+  --muted: #a3adbf;
+  --line: rgba(255, 255, 255, 0.11);
+  --accent: #efc542;
+  --accent-2: #f7d86a;
+  --accent-ink: #120d02;
+  --accent-soft: rgba(239, 197, 66, 0.15);
+  --blue: #08111f;
+  --blue-2: #12213a;
+  --green: #50d89b;
+  --green-soft: rgba(80, 216, 155, 0.14);
+  --danger: #ff7979;
+  --danger-soft: rgba(255, 121, 121, 0.14);
+  --warn: #ffd166;
+  --warn-soft: rgba(255, 209, 102, 0.15);
+  --shadow: 0 18px 56px rgba(0, 0, 0, 0.36);
+  --shadow-strong: 0 28px 90px rgba(0, 0, 0, 0.52);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  overflow-x: hidden;
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--surface-2) 72%, transparent) 0, transparent 430px),
+    var(--bg);
+  color: var(--ink);
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+img {
+  display: block;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin-top: 0;
+  letter-spacing: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--font-serif);
+}
+
+p {
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+main {
+  min-width: 0;
+}
+
+.section-shell {
+  width: min(var(--max), calc(100% - 40px)) !important;
+  margin-inline: auto !important;
+  padding: 56px 0 !important;
+}
+
+.section-shell.narrow,
+.page.section-shell.narrow,
+.static-page {
+  width: min(860px, calc(100% - 40px)) !important;
+}
+
+.page.section-shell {
+  padding-top: 44px !important;
+}
+
+.page-header,
+.page-heading {
+  margin-bottom: 28px;
+}
+
+.page-header h1,
+.page-heading h1,
+.detail-copy h1 {
+  margin-bottom: 12px;
+  font-size: 2.6rem;
+  line-height: 1.06;
+}
+
+.page-header p,
+.page-heading p {
+  max-width: 760px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in oklab, var(--accent) 34%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.button {
+  min-height: 46px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 20px !important;
+  border: 1px solid var(--line);
+  border-radius: 999px !important;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 850;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  transition:
+    transform 180ms var(--ease),
+    box-shadow 180ms var(--ease),
+    border-color 180ms var(--ease),
+    background 180ms var(--ease),
+    opacity 180ms var(--ease);
+}
+
+.button:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+
+.button.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent) 58%, #b88708);
+  color: var(--accent-ink);
+  box-shadow: 0 16px 38px rgba(215, 170, 29, 0.28);
+}
+
+.button.ghost {
+  background: color-mix(in oklab, var(--surface) 84%, transparent);
+}
+
+.button.secondary,
+.button.icon-text {
+  border-color: color-mix(in oklab, var(--accent) 38%, var(--line));
+  background: var(--accent-soft);
+}
+
+.button.full {
+  width: 100%;
+}
+
+.button.small {
+  min-height: 36px !important;
+  padding-inline: 13px !important;
+  font-size: 0.8rem;
+}
+
+.button:disabled,
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.icon-button {
+  width: 46px !important;
+  height: 46px !important;
+  min-width: 46px;
+  display: grid !important;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 15px !important;
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    transform 180ms var(--ease),
+    box-shadow 180ms var(--ease),
+    border-color 180ms var(--ease),
+    background 180ms var(--ease);
+}
+
+.icon-button:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in oklab, var(--accent) 42%, var(--line));
+  background: var(--accent-soft);
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 12px 14px;
+  outline: none;
+  transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease), background 160ms var(--ease);
+}
+
+textarea {
+  min-height: 132px;
+  resize: vertical;
+}
+
+input:focus,
+textarea:focus,
+select:focus,
+.button:focus-visible,
+.icon-button:focus-visible,
+a:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  outline: none;
+}
+
+label {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 820;
+}
+
+.mobile-only {
+  display: none !important;
+}

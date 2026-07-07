@@ -16,7 +16,7 @@ import { User } from "../models/User.js";
 import { ROLE_PERMISSIONS } from "../constants/permissions.js";
 
 const image = (_id, alt) => ({
-  url: "/placeholder.svg",
+  url: "/placeholder.jpg",
   alt
 });
 

@@ -30,6 +30,8 @@ let User;
 let env;
 let uploadToCloudinary;
 let runDailyRevenueSummary;
+let signAccessToken;
+let PERMISSIONS;
 
 before(async () => {
   mongod = await MongoMemoryServer.create();
@@ -70,6 +72,8 @@ before(async () => {
   ({ env } = await import("../src/config/env.js"));
   ({ uploadToCloudinary } = await import("../src/services/uploadService.js"));
   ({ runDailyRevenueSummary } = await import("../src/services/scheduledJobsService.js"));
+  ({ signAccessToken } = await import("../src/middleware/auth.js"));
+  ({ PERMISSIONS } = await import("../src/constants/permissions.js"));
 
   await mongoose.connect(process.env.MONGODB_URI);
 });
@@ -1187,5 +1191,51 @@ describe("Order flow integration", () => {
       .split(";")[0];
     assert.strictEqual((await request(app).post("/api/auth/logout").set("Cookie", refreshCookie)).status, 200);
     assert.strictEqual((await User.findById(customer._id).select("+refreshTokenHash")).refreshTokenHash, undefined);
+  });
+
+  it("enforces RBAC by denying customers from admin-only order status updates", async () => {
+    const customerUser = await User.create({
+      name: "RBAC Customer",
+      email: "rbac-customer-int@example.com",
+      password: "Password123!",
+      role: "Customer"
+    });
+    const customerToken = signAccessToken(customerUser);
+
+    const adminUser = await User.create({
+      name: "RBAC Admin",
+      email: "rbac-admin-int@example.com",
+      password: "Password123!",
+      role: "Admin",
+      permissions: [PERMISSIONS.MANAGE_ORDERS]
+    });
+    const adminToken = signAccessToken(adminUser);
+
+    const order = await Order.create({
+      customer: customerUser._id,
+      orderNumber: "ORD-RBAC-INT-001",
+      fulfillmentMethod: "Delivery",
+      items: [],
+      subtotal: 0,
+      total: 0,
+      status: "Pending"
+    });
+
+    // Customer must be denied
+    const denied = await request(app)
+      .patch(`/api/orders/${order._id}/status`)
+      .set("Authorization", `Bearer ${customerToken}`)
+      .send({ status: "Confirmed" });
+    assert.strictEqual(denied.status, 403);
+    assert.strictEqual(denied.body.success, false);
+
+    // Admin must be allowed
+    const allowed = await request(app)
+      .patch(`/api/orders/${order._id}/status`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ status: "Confirmed" });
+    assert.strictEqual(allowed.status, 200);
+    assert.strictEqual(allowed.body.success, true);
+    assert.strictEqual(allowed.body.data.status, "Confirmed");
   });
 });

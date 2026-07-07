@@ -75,6 +75,35 @@ export const googleLoginSchema = z.object({
   }).strict()
 });
 
+function attachNewSession(req, user, refreshToken) {
+  const hash = crypto.createHash("sha256").update(refreshToken).digest("hex");
+  user.refreshTokenHash = hash;
+  if (!user.activeSessions) user.activeSessions = [];
+  const userAgent = req?.get?.("user-agent") || "Web Browser";
+  let deviceName = "Web Browser";
+  if (userAgent.includes("Edg/")) deviceName = "Microsoft Edge";
+  else if (userAgent.includes("Chrome/")) deviceName = "Google Chrome";
+  else if (userAgent.includes("Firefox/")) deviceName = "Mozilla Firefox";
+  else if (userAgent.includes("Safari/")) deviceName = "Apple Safari";
+  else if (userAgent.includes("Postman")) deviceName = "Postman Client";
+
+  if (userAgent.includes("Windows")) deviceName += " (Windows)";
+  else if (userAgent.includes("Macintosh") || userAgent.includes("Mac OS")) deviceName += " (macOS)";
+  else if (userAgent.includes("Android")) deviceName += " (Android)";
+  else if (userAgent.includes("iPhone") || userAgent.includes("iPad")) deviceName += " (iOS)";
+  else if (userAgent.includes("Linux")) deviceName += " (Linux)";
+
+  user.activeSessions.push({
+    tokenHash: hash,
+    deviceName,
+    ip: req?.ip || "127.0.0.1",
+    lastActiveAt: new Date()
+  });
+  if (user.activeSessions.length > 25) {
+    user.activeSessions = user.activeSessions.slice(-25);
+  }
+}
+
 function setAuthCookies(res, accessToken, refreshToken) {
   res.cookie("accessToken", accessToken, {
     httpOnly: true,
@@ -155,7 +184,7 @@ export const register = asyncHandler(async (req, res) => {
 
   const token = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
-  user.refreshTokenHash = crypto.createHash("sha256").update(refreshToken).digest("hex");
+  attachNewSession(req, user, refreshToken);
   await user.save();
 
   setAuthCookies(res, token, refreshToken);
@@ -208,7 +237,7 @@ export const login = asyncHandler(async (req, res) => {
 
   const token = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
-  user.refreshTokenHash = crypto.createHash("sha256").update(refreshToken).digest("hex");
+  attachNewSession(req, user, refreshToken);
   await user.save();
 
   setAuthCookies(res, token, refreshToken);
@@ -299,7 +328,7 @@ export const verifyPhoneLoginOtp = asyncHandler(async (req, res) => {
   user.loginLockedUntil = undefined;
   const token = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
-  user.refreshTokenHash = crypto.createHash("sha256").update(refreshToken).digest("hex");
+  attachNewSession(req, user, refreshToken);
   await user.save();
 
   await AuditLog.create({
@@ -368,7 +397,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
 
   const token = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
-  user.refreshTokenHash = crypto.createHash("sha256").update(refreshToken).digest("hex");
+  attachNewSession(req, user, refreshToken);
   await user.save();
 
   setAuthCookies(res, token, refreshToken);
@@ -421,7 +450,7 @@ export const session = asyncHandler(async (req, res) => {
   const newAccessToken = signAccessToken(user);
   const newRefreshToken = signRefreshToken(user);
 
-  user.refreshTokenHash = crypto.createHash("sha256").update(newRefreshToken).digest("hex");
+  attachNewSession(req, user, newRefreshToken);
   await user.save();
 
   setAuthCookies(res, newAccessToken, newRefreshToken);
@@ -545,7 +574,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   
   const token_jwt = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
-  user.refreshTokenHash = crypto.createHash("sha256").update(refreshToken).digest("hex");
+  attachNewSession(req, user, refreshToken);
   await user.save();
 
   setAuthCookies(res, token_jwt, refreshToken);
@@ -783,7 +812,7 @@ export const refresh = asyncHandler(async (req, res) => {
   const newAccessToken = signAccessToken(user);
   const newRefreshToken = signRefreshToken(user);
 
-  user.refreshTokenHash = crypto.createHash("sha256").update(newRefreshToken).digest("hex");
+  attachNewSession(req, user, newRefreshToken);
   await user.save();
 
   setAuthCookies(res, newAccessToken, newRefreshToken);

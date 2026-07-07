@@ -9,4 +9,4 @@ Disallow: /wishlist
 Disallow: /chat
 Disallow: /admin
 
-Sitemap: http://localhost:5200/sitemap.xml
+Sitemap: https://your-store.vercel.app/sitemap.xml

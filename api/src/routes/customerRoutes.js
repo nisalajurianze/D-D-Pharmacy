@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { listNotifications, markNotificationRead, markAllNotificationsRead, getUnreadNotificationCount, streamNotifications } from "../controllers/notificationController.js";
@@ -23,6 +24,7 @@ import { Product } from "../models/Product.js";
 import { cancelMyMedicineSubscription, createMedicineSubscription, createMedicineSubscriptionSchema, listMyMedicineSubscriptions } from "../controllers/subscriptionController.js";
 import { Branch } from "../models/Branch.js";
 import { messageRateLimiter, sensitiveRateLimiter } from "../middleware/security.js";
+import { getCart, syncCart, addToCart, clearCart } from "../controllers/cartController.js";
 
 export const customerRoutes = Router();
 
@@ -225,6 +227,74 @@ customerRoutes.patch(
     res.json({ success: true, data: null });
   })
 );
+
+customerRoutes.get(
+  "/sessions",
+  asyncHandler(async (req, res) => {
+    const user = await User.findById(req.user._id).select("+activeSessions +refreshTokenHash");
+    if (!user) throw new ApiError(404, "User not found");
+
+    const currentToken = req.cookies?.refreshToken;
+    const currentHash = currentToken ? crypto.createHash("sha256").update(currentToken).digest("hex") : user.refreshTokenHash;
+
+    const sessions = (user.activeSessions || []).map((sess) => ({
+      id: sess._id,
+      deviceName: sess.deviceName || "Web Browser",
+      ip: sess.ip || "Unknown IP",
+      lastActiveAt: sess.lastActiveAt || sess.createdAt || new Date(),
+      isCurrent: Boolean(currentHash && sess.tokenHash === currentHash)
+    }));
+
+    if (sessions.length === 0 && user.refreshTokenHash) {
+      sessions.push({
+        id: "current-legacy",
+        deviceName: "Web Browser (Current Device)",
+        ip: "Current Device",
+        lastActiveAt: user.lastLoginAt || new Date(),
+        isCurrent: true
+      });
+    }
+
+    res.json({ success: true, data: sessions });
+  })
+);
+
+customerRoutes.delete(
+  "/sessions/:id",
+  sensitiveRateLimiter,
+  asyncHandler(async (req, res) => {
+    const user = await User.findById(req.user._id).select("+activeSessions +refreshTokenHash");
+    if (!user) throw new ApiError(404, "User not found");
+
+    if (req.params.id === "all") {
+      const currentToken = req.cookies?.refreshToken;
+      const currentHash = currentToken ? crypto.createHash("sha256").update(currentToken).digest("hex") : user.refreshTokenHash;
+
+      if (currentHash && user.activeSessions) {
+        user.activeSessions = user.activeSessions.filter((sess) => sess.tokenHash === currentHash);
+      } else {
+        user.activeSessions = [];
+      }
+      await user.save();
+      return res.json({ success: true, message: "Logged out from all other devices" });
+    }
+
+    if (user.activeSessions && user.activeSessions.length > 0) {
+      const targetIndex = user.activeSessions.findIndex((s) => s._id?.toString() === req.params.id);
+      if (targetIndex !== -1) {
+        const removed = user.activeSessions[targetIndex];
+        user.activeSessions.splice(targetIndex, 1);
+        if (removed.tokenHash && removed.tokenHash === user.refreshTokenHash) {
+          user.refreshTokenHash = undefined;
+        }
+        await user.save();
+      }
+    }
+
+    res.json({ success: true, message: "Session revoked" });
+  })
+);
+
 customerRoutes.get(
   "/loyalty-history",
   asyncHandler(async (req, res) => {
@@ -813,3 +883,9 @@ customerRoutes.post(
     res.json({ success: true, message: "Native push token unregistered" });
   })
 );
+
+// Cart sync routes
+customerRoutes.get("/cart", getCart);
+customerRoutes.put("/cart", syncCart);
+customerRoutes.post("/cart/add", addToCart);
+customerRoutes.delete("/cart", clearCart);

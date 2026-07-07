@@ -31,6 +31,16 @@ const internalNoteSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const activeSessionSchema = new mongoose.Schema(
+  {
+    tokenHash: { type: String, required: true, select: false },
+    deviceName: { type: String, trim: true, maxlength: 150, default: "Web Browser" },
+    ip: { type: String, trim: true, maxlength: 60 },
+    lastActiveAt: { type: Date, default: Date.now }
+  },
+  { timestamps: true }
+);
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
@@ -142,7 +152,12 @@ const userSchema = new mongoose.Schema(
       validate: { validator: maxItems(200), message: "Internal notes cannot contain more than 200 entries" }
     },
     lastLoginAt: Date,
-    refreshTokenHash: { type: String, select: false }
+    refreshTokenHash: { type: String, select: false },
+    activeSessions: {
+      type: [activeSessionSchema],
+      select: false,
+      validate: { validator: maxItems(30), message: "Active sessions cannot exceed 30 entries" }
+    }
   },
   { timestamps: true }
 );

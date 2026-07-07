@@ -5,6 +5,7 @@ import { AuditLog } from "../models/AuditLog.js";
 import { ScheduledJobRun } from "../models/ScheduledJobRun.js";
 import { BranchSetting } from "../models/Settings.js";
 import { createNotification } from "./notificationService.js";
+import { sendEmail } from "./emailService.js";
 import { env } from "../config/env.js";
 import { runEncryptedCloudBackup } from "./cloudBackupService.js";
 
@@ -30,26 +31,57 @@ export function stopScheduledJobs() {
 export async function runScheduledMaintenance({ includeDailySummary = true } = {}) {
   const now = new Date();
   const expiryThreshold = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
-  const [lowStockCount, expiringCount] = await Promise.all([
-    Product.countDocuments({ $expr: { $lte: ["$stockQuantity", "$lowStockThreshold"] } }),
-    Product.countDocuments({ expiryDate: { $gte: now, $lte: expiryThreshold } })
+  
+  const [lowStockProducts, expiringProducts, branch] = await Promise.all([
+    Product.find({ $expr: { $lte: ["$stockQuantity", "$lowStockThreshold"] } }).lean(),
+    Product.find({ expiryDate: { $gte: now, $lte: expiryThreshold } }).lean(),
+    BranchSetting.findOne({ key: "default" }).select("email notificationSettings.emailEnabled").lean()
   ]);
 
+  const lowStockCount = lowStockProducts.length;
+  const expiringCount = expiringProducts.length;
+
   if (lowStockCount > 0) {
+    let attachments = undefined;
+    if (branch?.email && branch?.notificationSettings?.emailEnabled !== false) {
+      const csvHeader = "SKU,Product Name,Stock Quantity,Low Stock Threshold\n";
+      const csvBody = lowStockProducts.map(p => `"${p.sku}","${p.name}",${p.stockQuantity},${p.lowStockThreshold}`).join("\n");
+      const csvContent = Buffer.from(csvHeader + csvBody).toString("base64");
+      
+      attachments = [{
+        filename: `low_stock_report_${now.toISOString().slice(0, 10)}.csv`,
+        content: csvContent
+      }];
+    }
+
     await createScheduledAdminNotification({
       key: `low_stock_alert:${now.toISOString().slice(0, 10)}`,
       type: "low_stock_alert",
       title: "Low stock alert",
-      message: `${lowStockCount} product(s) are at or below low-stock threshold.`
+      message: `${lowStockCount} product(s) are at or below low-stock threshold.`,
+      attachments
     });
   }
 
   if (expiringCount > 0) {
+    let attachments = undefined;
+    if (branch?.email && branch?.notificationSettings?.emailEnabled !== false) {
+      const csvHeader = "SKU,Product Name,Stock Quantity,Expiry Date\n";
+      const csvBody = expiringProducts.map(p => `"${p.sku}","${p.name}",${p.stockQuantity},${new Date(p.expiryDate).toISOString().slice(0, 10)}`).join("\n");
+      const csvContent = Buffer.from(csvHeader + csvBody).toString("base64");
+      
+      attachments = [{
+        filename: `expiry_report_${now.toISOString().slice(0, 10)}.csv`,
+        content: csvContent
+      }];
+    }
+
     await createScheduledAdminNotification({
       key: `expiry_alert:${now.toISOString().slice(0, 10)}`,
       type: "expiry_alert",
       title: "Expiry alert",
-      message: `${expiringCount} product(s) expire within 45 days.`
+      message: `${expiringCount} product(s) expire within 45 days.`,
+      attachments
     });
   }
 
@@ -71,19 +103,32 @@ export async function runDailyRevenueSummary(now = new Date()) {
   });
 }
 
-async function createScheduledAdminNotification({ key, type, title, message }) {
+async function createScheduledAdminNotification({ key, type, title, message, attachments }) {
   const claim = await acquireScheduledNotificationClaim(key, type, title);
   if (!claim) return;
 
   try {
     const branch = await BranchSetting.findOne({ key: "default" }).select("email notificationSettings.emailEnabled").lean();
+    
+    // Explicitly send email if attachments are present because createNotification does not handle attachments
+    if (attachments && branch?.email && branch?.notificationSettings?.emailEnabled !== false) {
+      await sendEmail({
+        to: branch.email,
+        subject: title,
+        html: `<p>${message}</p>`,
+        text: message,
+        attachments
+      }).catch(err => console.error("Failed to send scheduled report email with attachments:", err));
+    }
+
     const notification = await createNotification({
       audience: "Admin",
       type,
       title,
       message,
-      email: branch?.notificationSettings?.emailEnabled === false ? undefined : branch?.email
+      email: attachments ? undefined : (branch?.notificationSettings?.emailEnabled === false ? undefined : branch?.email)
     });
+    
     await ScheduledJobRun.updateOne(
       { _id: key },
       {

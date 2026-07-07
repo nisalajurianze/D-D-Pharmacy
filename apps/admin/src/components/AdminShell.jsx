@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ChevronRight, LogOut, Menu, Moon, Search, Sun, X } from "lucide-react";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { adminNavGroups, adminSections } from "../data/adminSections.js";
 import { useTheme } from "../context/ThemeContext.jsx";
 import { useToast } from "./ToastProvider.jsx";
@@ -43,24 +43,24 @@ export function AdminShell() {
     return adminNavGroups.find((group) => group.sections.some((section) => location.pathname.startsWith(section.path)));
   }, [location.pathname]);
 
-  function openCommandResult(section) {
+  const openCommandResult = useCallback((section) => {
     navigate(section.path);
     setCommandQuery("");
     setCommandOpen(false);
     setOpen(false);
-  }
+  }, [navigate]);
 
-  function handleCommandSubmit(event) {
+  const handleCommandSubmit = useCallback((event) => {
     event.preventDefault();
     if (commandResults[0]) openCommandResult(commandResults[0]);
-  }
+  }, [commandResults, openCommandResult]);
 
-  function openWorkspace(group) {
+  const openWorkspace = useCallback((group) => {
     const firstPage = group.sections[0];
     if (!firstPage) return;
     navigate(firstPage.path);
     setOpen(false);
-  }
+  }, [navigate]);
 
   // Update dynamic page titles
   useEffect(() => {
@@ -152,7 +152,30 @@ export function AdminShell() {
           const message = notification.title 
             ? `${notification.title}: ${notification.message}` 
             : (notification.message || "New notification received");
-          addToastRef.current?.(message, "info");
+          
+          const isHighPriority = ["order_created", "guest_order_created", "prescription_review", "prescription_uploaded"].includes(notification.type);
+          
+          if (isHighPriority) {
+            addToastRef.current?.(message, "error"); // Use 'error' or a distinct visual style for high priority
+            // Play a synthetic beep sound
+            try {
+              const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+              const oscillator = audioCtx.createOscillator();
+              const gainNode = audioCtx.createGain();
+              oscillator.connect(gainNode);
+              gainNode.connect(audioCtx.destination);
+              oscillator.type = "sine";
+              oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); // A5 note
+              gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+              gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+              oscillator.start(audioCtx.currentTime);
+              oscillator.stop(audioCtx.currentTime + 0.5);
+            } catch (err) {
+              console.warn("Failed to play audio alert", err);
+            }
+          } else {
+            addToastRef.current?.(message, "info");
+          }
 
           // Increment unread count
           setUnread((prev) => prev + 1);

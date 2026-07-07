@@ -59,14 +59,21 @@ export async function uploadToCloudinary({ file, purpose, owner, access = "priva
   const resourceType = file.mimetype === "application/pdf" ? "raw" : "image";
   const deliveryType = enforcedAccess === "private" ? "authenticated" : "upload";
   const folder = `premium-pharmacy/${purpose}`;
-  const result = await uploadBuffer(file, {
+  const options = {
     folder,
     resource_type: resourceType,
     type: deliveryType,
     use_filename: false,
     unique_filename: true,
     overwrite: false
-  });
+  };
+
+  // Add auto-moderation for images to prevent malicious or inappropriate content
+  if (resourceType === "image") {
+    options.moderation = "aws_rek";
+  }
+
+  const result = await uploadBuffer(file, options);
   const deliveryUrl = enforcedAccess === "private"
     ? cloudinary.url(result.public_id, {
         secure: true,

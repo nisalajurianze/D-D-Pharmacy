@@ -1,6 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { useToast } from "./ToastContext.jsx";
+import { useAuth } from "./AuthContext.jsx";
 import { SAFETY_ACKNOWLEDGEMENT_TEXT, requiresSafetyAcknowledgement } from "../lib/productSafety.js";
+import { api as apiClient } from "../lib/api.js";
 
 const CartContext = createContext(null);
 
@@ -17,12 +19,74 @@ export function CartProvider({ children }) {
   const [items, setItems] = useState(() => JSON.parse(localStorage.getItem("pharmacy-cart") || "[]"));
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const isInitialMount = useRef(true);
+  const skipNextSync = useRef(false);
 
+  // Sync with localStorage
   useEffect(() => {
     localStorage.setItem("pharmacy-cart", JSON.stringify(items));
   }, [items]);
 
-  // Related items should be fetched from the API on the Cart page itself
+  // Fetch cart from server on login
+  useEffect(() => {
+    let active = true;
+    if (user) {
+      apiClient("/customer/cart").then(res => {
+        if (!active) return;
+        if (res?.data?.items) {
+          // Optional: merge local items here if desired, but for now we just overwrite with server truth
+          // Or merge by keeping server truth and appending local ones that aren't on server
+          setItems(currentLocal => {
+            const serverItems = res.data.items;
+            const merged = [...serverItems];
+            const serverKeys = new Set(serverItems.map(cartKey));
+            
+            // Bring in local items that are not on the server
+            for (const item of currentLocal) {
+              if (!serverKeys.has(cartKey(item))) {
+                merged.push(item);
+              }
+            }
+            
+            skipNextSync.current = false; // We should sync the merged result
+            return merged;
+          });
+          if (res.data.couponCode) {
+            setAppliedCoupon(res.data.couponCode);
+          }
+        }
+      }).catch(err => {
+        console.error("Failed to fetch cart from server", err);
+      });
+    }
+    return () => { active = false; };
+  }, [user]);
+
+  // Push cart to server when items change
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+    
+    if (skipNextSync.current) {
+      skipNextSync.current = false;
+      return;
+    }
+
+    if (user) {
+      const timeoutId = setTimeout(() => {
+        apiClient("/customer/cart", {
+          method: "PUT",
+          body: JSON.stringify({ items, couponCode: appliedCoupon })
+        }).catch(err => {
+          console.error("Failed to sync cart to server", err);
+        });
+      }, 500); // debounce
+      return () => clearTimeout(timeoutId);
+    }
+  }, [items, appliedCoupon, user]);
 
   const api = useMemo(
     () => ({

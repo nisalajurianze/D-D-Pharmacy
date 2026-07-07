@@ -72,6 +72,16 @@ export function emitChatSeen(conversationId) {
   io.to(`chat:${conversationId}`).emit("chat:seen", { conversationId });
 }
 
+export function emitOrderCreated(order) {
+  if (!io || !order) return;
+  io.to("staff").emit("order:created", order);
+}
+
+export function emitPrescriptionUploaded(prescription) {
+  if (!io || !prescription) return;
+  io.to("staff").emit("prescription:uploaded", prescription);
+}
+
 async function canAccessConversation(user, conversationId) {
   const filter = { _id: conversationId };
   if (user.role === "Customer") filter.customer = user._id;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PrescriptionRequest } from "../models/PrescriptionRequest.js";
 import { createNotification } from "../services/notificationService.js";
+import { emitPrescriptionUploaded } from "../services/realtimeService.js";
 import { getPagination, paginatedResponse } from "../utils/pagination.js";
 import { buildTextSearch } from "../utils/search.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -142,6 +143,8 @@ export const createPrescription = asyncHandler(async (req, res) => {
     relatedModel: "PrescriptionRequest",
     relatedId: prescription._id
   });
+
+  emitPrescriptionUploaded(prescription);
 
   res.status(201).json({ success: true, data: prescription });
 });

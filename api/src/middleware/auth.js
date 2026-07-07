@@ -63,22 +63,28 @@ export function signAccessToken(user) {
   );
 }
 
+import crypto from "node:crypto";
+
+const _refreshSecret = env.JWT_REFRESH_SECRET || (() => {
+  console.warn("[Auth] JWT_REFRESH_SECRET not set — using ephemeral secret (refresh tokens won't survive restart)");
+  return crypto.randomBytes(64).toString("hex");
+})();
+
 export function signRefreshToken(user) {
-  const secret = env.JWT_REFRESH_SECRET || (env.JWT_SECRET + "_refresh");
   return jwt.sign(
     {
       sub: user._id.toString()
     },
-    secret,
+    _refreshSecret,
     { expiresIn: env.JWT_REFRESH_EXPIRES || "30d" }
   );
 }
 
 export function verifyRefreshToken(token) {
-  const secret = env.JWT_REFRESH_SECRET || (env.JWT_SECRET + "_refresh");
-  return jwt.verify(token, secret);
+  return jwt.verify(token, _refreshSecret);
 }
 
 function withPermissionProfile(query) {
   return query.populate("permissionProfile", "name permissions status");
 }
+

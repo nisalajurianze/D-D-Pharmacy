@@ -33,5 +33,9 @@ jobs:
       - name: Run API Tests
         run: npm test --workspace @pharmacy/api
 
-      - name: Compile and Build Apps
-        run: npm run build --if-present
+      - name: Build Store App
+        run: npm run build --workspace @pharmacy/store
+
+      - name: Build Admin App
+        run: npm run build --workspace @pharmacy/admin
+

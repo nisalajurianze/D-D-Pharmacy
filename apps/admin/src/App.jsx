@@ -27,6 +27,10 @@ const AuditLogsPage = lazy(() => import("./pages/AuditLogsPage.jsx").then((m) =>
 const BackupExportPage = lazy(() => import("./pages/BackupExportPage.jsx").then((m) => ({ default: m.BackupExportPage })));
 const InventoryPage = lazy(() => import("./pages/InventoryPage.jsx").then((m) => ({ default: m.InventoryPage })));
 const PaymentSettings = lazy(() => import("./pages/PaymentSettings.jsx").then((m) => ({ default: m.PaymentSettings })));
+const CrmPage = lazy(() => import("./pages/CrmPage.jsx").then((m) => ({ default: m.CrmPage })));
+const ContentCmsPage = lazy(() => import("./pages/ContentCmsPage.jsx").then((m) => ({ default: m.ContentCmsPage })));
+const ManualOrderPage = lazy(() => import("./pages/ManualOrderPage.jsx").then((m) => ({ default: m.ManualOrderPage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage.jsx").then((m) => ({ default: m.SettingsPage })));
 
 export function App() {
   return (
@@ -56,6 +60,10 @@ export function App() {
                 if (key === "exports") return <Route key={key} path={section.path.replace("/admin/", "")} element={<BackupExportPage />} />;
                 if (key === "inventory") return <Route key={key} path={section.path.replace("/admin/", "")} element={<InventoryPage />} />;
                 if (key === "payments") return <Route key={key} path={section.path.replace("/admin/", "")} element={<PaymentSettings />} />;
+                if (key === "crm") return <Route key={key} path={section.path.replace("/admin/", "")} element={<CrmPage section={section} />} />;
+                if (key === "content") return <Route key={key} path={section.path.replace("/admin/", "")} element={<ContentCmsPage section={section} />} />;
+                if (key === "manual-orders") return <Route key={key} path={section.path.replace("/admin/", "")} element={<ManualOrderPage />} />;
+                if (key.includes("settings") || key === "loyalty" || key === "upload-policy" || key === "footer") return <Route key={key} path={section.path.replace("/admin/", "")} element={<SettingsPage section={section} />} />;
                 return <Route key={key} path={section.path.replace("/admin/", "")} element={<ResourcePage section={section} />} />;
               })}
             <Route path="chat/:id" element={<ChatDetailAdmin />} />

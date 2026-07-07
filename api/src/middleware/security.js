@@ -71,14 +71,46 @@ export function stateChangingOriginGuard(req, res, next) {
   });
 }
 
-export const publicRateLimiter = rateLimit({
+import { RedisStore } from "rate-limit-redis";
+import Redis from "ioredis";
+
+// Set up Redis client for rate limiting if URL is provided
+let redisClient = null;
+let redisStore = null;
+
+if (env.REDIS_URL) {
+  redisClient = new Redis(env.REDIS_URL, {
+    maxRetriesPerRequest: 1,
+    retryStrategy(times) {
+      // Don't keep retrying forever if Redis is down, just fallback gracefully to memory
+      if (times > 3) {
+        console.warn("[Redis RateLimit] Redis connection failed multiple times. Using memory fallback.");
+        return null;
+      }
+      return Math.min(times * 50, 2000);
+    }
+  });
+
+  redisStore = new RedisStore({
+    sendCommand: (...args) => redisClient.call(...args)
+  });
+}
+
+function createRateLimiter(options) {
+  if (redisStore) {
+    options.store = redisStore;
+  }
+  return rateLimit(options);
+}
+
+export const publicRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   limit: env.NODE_ENV === "production" ? 250 : 5000,
   standardHeaders: "draft-7",
   legacyHeaders: false
 });
 
-export const orderRateLimiter = rateLimit({
+export const orderRateLimiter = createRateLimiter({
   windowMs: 5 * 60 * 1000,
   limit: env.NODE_ENV === "production" ? 20 : 500,
   standardHeaders: "draft-7",
@@ -86,7 +118,7 @@ export const orderRateLimiter = rateLimit({
   message: { success: false, message: "Too many orders placed. Please wait a few minutes and try again." }
 });
 
-export const prescriptionRateLimiter = rateLimit({
+export const prescriptionRateLimiter = createRateLimiter({
   windowMs: 30 * 60 * 1000,
   limit: env.NODE_ENV === "production" ? 5 : 500,
   standardHeaders: "draft-7",
@@ -94,7 +126,7 @@ export const prescriptionRateLimiter = rateLimit({
   message: { success: false, message: "Prescription upload limit reached. Please try again later or contact the pharmacy directly." }
 });
 
-export const uploadRateLimiter = rateLimit({
+export const uploadRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   limit: env.NODE_ENV === "production" ? 40 : 500,
   standardHeaders: "draft-7",
@@ -102,7 +134,7 @@ export const uploadRateLimiter = rateLimit({
   message: { success: false, message: "Upload limit reached. Please wait before sending more files." }
 });
 
-export const messageRateLimiter = rateLimit({
+export const messageRateLimiter = createRateLimiter({
   windowMs: 5 * 60 * 1000,
   limit: env.NODE_ENV === "production" ? 30 : 500,
   standardHeaders: "draft-7",
@@ -110,7 +142,7 @@ export const messageRateLimiter = rateLimit({
   message: { success: false, message: "Too many messages sent. Please slow down and try again in a moment." }
 });
 
-export const sensitiveRateLimiter = rateLimit({
+export const sensitiveRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   limit: env.NODE_ENV === "production" ? 25 : 200,
   standardHeaders: "draft-7",

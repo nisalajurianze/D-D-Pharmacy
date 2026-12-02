@@ -124,11 +124,13 @@ const orderSchema = new mongoose.Schema(
       },
       status: { type: String, enum: paymentStatuses, default: "Pending Payment" },
       gatewaySessionId: { type: String, trim: true, maxlength: 300 },
+      reference: { type: String, trim: true, maxlength: 160 },
       receipt: receiptSchema,
       paidAt: Date,
       verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" }
     },
     prescriptionRequest: { type: mongoose.Schema.Types.ObjectId, ref: "PrescriptionRequest" },
+    pharmacistOverrideLogged: { type: Boolean, default: false },
     createdByAdmin: { type: Boolean, default: false },
     inventoryDeducted: Boolean,
     inventoryDeductedAt: Date,

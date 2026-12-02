@@ -58,6 +58,7 @@ export function App() {
            <Route path="/profile" element={<Profile />} />
            <Route path="/profile/addresses" element={<AddressBook />} />
            <Route path="/wishlist" element={<Wishlist />} />
+           <Route path="/orders/lookup" element={<OrderLookup />} />
            <Route path="/orders/:id" element={<OrderDetails />} />
            <Route path="/order-lookup" element={<OrderLookup />} />
            <Route path="/notifications" element={<Notifications />} />

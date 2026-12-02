@@ -27,8 +27,8 @@ export async function createPaymentGatewaySession({ order, customer }) {
   const currency = "LKR";
   const hash = generatePayHereHash(merchantId, order.orderNumber, order.total, currency, merchantSecret);
 
-  const baseUrl = env.STORE_CLIENT_URL || "http://localhost:5173";
-  const apiBaseUrl = env.API_PUBLIC_URL || "http://localhost:5000";
+  const baseUrl = (env.STORE_CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "");
+  const apiBaseUrl = (env.API_PUBLIC_URL || "http://localhost:5000").replace(/\/+$/, "");
 
   return {
     provider: "payhere",
@@ -38,7 +38,7 @@ export async function createPaymentGatewaySession({ order, customer }) {
       merchant_id: merchantId,
       return_url: `${baseUrl}/orders/${order._id}`,
       cancel_url: `${baseUrl}/checkout`,
-      notify_url: `${apiBaseUrl}/api/payment/webhook`,
+      notify_url: `${apiBaseUrl}/api/webhooks/payment`,
       order_id: order.orderNumber,
       items: order.items?.map((i) => i.name).join(", ").slice(0, 200) || "Pharmacy Order",
       currency,

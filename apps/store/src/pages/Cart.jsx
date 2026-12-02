@@ -6,6 +6,7 @@ import { ProductCard } from "../components/ProductCard.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { api } from "../lib/api.js";
 import { useToast } from "../context/ToastContext.jsx";
+import { formatCurrency } from "../lib/formatters.js";
 
 export function Cart() {
   const { items, updateQuantity, removeItem, appliedCoupon, setAppliedCoupon } = useCart();
@@ -36,7 +37,7 @@ export function Cart() {
     if (appliedCoupon && subtotal < (appliedCoupon.minimumOrderAmount || 0)) {
       setAppliedCoupon(null);
       setCouponSuccess("");
-      setCouponError(`Coupon removed: minimum subtotal of Rs. ${appliedCoupon.minimumOrderAmount} required.`);
+      setCouponError(`Coupon removed: minimum subtotal of ${formatCurrency(appliedCoupon.minimumOrderAmount)} required.`);
     }
   }, [subtotal, appliedCoupon, setAppliedCoupon]);
 
@@ -115,7 +116,32 @@ export function Cart() {
           illustrationType="cart"
         />
       ) : (
-        <div className="cart-layout">
+        <>
+          {settings?.delivery?.freeDeliveryAbove > 0 && (
+            <div className="cart-free-delivery-banner" style={{ background: "var(--surface-2)", border: "1px solid var(--line)", borderRadius: "12px", padding: "12px 18px", marginBottom: "20px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.85rem", fontWeight: 600, marginBottom: "8px" }}>
+                <span>
+                  {subtotal >= settings.delivery.freeDeliveryAbove
+                    ? "🎉 Congratulations! You have unlocked FREE Delivery!"
+                    : `Add ${formatCurrency(settings.delivery.freeDeliveryAbove - subtotal)} more to qualify for FREE Delivery`}
+                </span>
+                <span style={{ color: "var(--accent)", fontWeight: 700 }}>
+                  {Math.min(100, Math.round((subtotal / settings.delivery.freeDeliveryAbove) * 100))}%
+                </span>
+              </div>
+              <div style={{ height: "6px", background: "var(--line)", borderRadius: "3px", overflow: "hidden" }}>
+                <div
+                  style={{
+                    height: "100%",
+                    width: `${Math.min(100, (subtotal / settings.delivery.freeDeliveryAbove) * 100)}%`,
+                    background: subtotal >= settings.delivery.freeDeliveryAbove ? "var(--green)" : "var(--accent)",
+                    transition: "width 0.4s ease, background 0.3s ease"
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          <div className="cart-layout">
           <div className="cart-items">
             {items.map((item) => (
               <article className="cart-item" key={item.cartKey || `${item._id}:${item.selectedVariant?._id || "base"}`}>
@@ -133,8 +159,8 @@ export function Cart() {
                   <span>{item.category?.name || "General Health"}</span>
                   {item.selectedVariant?.label && <span className="chip outlined">{item.selectedVariant.label}</span>}
                   <div className="price-row">
-                    <b>Rs. {item.price.toLocaleString()}</b>
-                    {item.compareAtPrice && <s>Rs. {item.compareAtPrice.toLocaleString()}</s>}
+                    <b>{formatCurrency(item.price)}</b>
+                    {item.compareAtPrice && <s>{formatCurrency(item.compareAtPrice)}</s>}
                   </div>
                 </div>
                 <div className="qty-control">
@@ -154,18 +180,18 @@ export function Cart() {
           <aside className="summary-panel">
             <h2>Order Summary</h2>
             <div className="summary-details">
-              <span className="summary-row">Subtotal <b>Rs. {subtotal.toLocaleString()}</b></span>
+              <span className="summary-row">Subtotal <b>{formatCurrency(subtotal)}</b></span>
               
               {discount > 0 && (
                 <span className="summary-row discount-row" style={{ color: "var(--green)" }}>
                   <span><Percent size={14} style={{ marginRight: "4px" }} /> Discount</span>
-                  <b>- Rs. {discount.toLocaleString()}</b>
+                  <b>- {formatCurrency(discount)}</b>
                 </span>
               )}
               
-              <span className="summary-row">Delivery fee <b>Rs. {deliveryFee.toLocaleString()}</b></span>
+              <span className="summary-row">Delivery fee <b>{formatCurrency(deliveryFee)}</b></span>
               <span className="summary-row"><span>Delivery preview</span><b>{deliveryEta}</b></span>
-              <span className="total-line summary-row">Total <b>Rs. {total.toLocaleString()}</b></span>
+              <span className="total-line summary-row">Total <b>{formatCurrency(total)}</b></span>
             </div>
 
             {/* Coupon Application Panel */}
@@ -203,6 +229,7 @@ export function Cart() {
             </Link>
           </aside>
         </div>
+        </>
       )}
       
       {/* Frequently bought items snap scroll rail */}

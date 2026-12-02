@@ -16,10 +16,10 @@ export function PrescriptionUpload() {
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [uploadPolicy, setUploadPolicy] = useState(DEFAULT_UPLOAD_POLICY);
   
-  // Custom drag and drop states
-  const [file, setFile] = useState(null);
+  // Custom multi-file drag and drop states (up to 5 pages/documents)
+  const [files, setFiles] = useState([]);
   const [dragActive, setDragActive] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState(null);
+  const [previews, setPreviews] = useState([]);
 
   useEffect(() => {
     api("/settings")
@@ -37,16 +37,20 @@ export function PrescriptionUpload() {
   }, []);
 
   useEffect(() => {
-    if (file) {
-      if (file.type.startsWith("image/")) {
-        const url = URL.createObjectURL(file);
-        setPreviewUrl(url);
-        return () => URL.revokeObjectURL(url);
-      } else {
-        setPreviewUrl(null); // PDF/others
+    const newPreviews = files.map((f) => {
+      if (f.type.startsWith("image/")) {
+        return { file: f, url: URL.createObjectURL(f) };
       }
-    }
-  }, [file]);
+      return { file: f, url: null };
+    });
+    setPreviews(newPreviews);
+
+    return () => {
+      newPreviews.forEach((p) => {
+        if (p.url) URL.revokeObjectURL(p.url);
+      });
+    };
+  }, [files]);
 
   const handleDrag = (e) => {
     e.preventDefault();
@@ -62,36 +66,46 @@ export function PrescriptionUpload() {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      validateAndSetFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      addFiles(Array.from(e.dataTransfer.files));
     }
   };
 
   const handleFileInput = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      validateAndSetFile(e.target.files[0]);
+    if (e.target.files && e.target.files.length > 0) {
+      addFiles(Array.from(e.target.files));
+      e.target.value = "";
     }
   };
 
-  const validateAndSetFile = (selectedFile) => {
+  const addFiles = (incoming) => {
     setError("");
-    const validationError = uploadValidationError(selectedFile, uploadPolicy, "prescription file");
-    if (validationError) {
-      setError(validationError);
+    if (files.length + incoming.length > 5) {
+      setError("You can upload a maximum of 5 prescription pages or attachments per request.");
       return;
     }
-    setFile(selectedFile);
+
+    const validated = [];
+    for (const f of incoming) {
+      const validationError = uploadValidationError(f, uploadPolicy, "prescription file");
+      if (validationError) {
+        setError(`${f.name}: ${validationError}`);
+        return;
+      }
+      validated.push(f);
+    }
+
+    setFiles((prev) => [...prev, ...validated]);
   };
 
-  const handleRemoveFile = () => {
-    setFile(null);
-    setPreviewUrl(null);
+  const handleRemoveFile = (index) => {
+    setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   async function submit(event) {
     event.preventDefault();
-    if (!file) {
-      setError("Please upload your prescription file to proceed.");
+    if (files.length === 0) {
+      setError("Please upload at least one prescription file to proceed.");
       return;
     }
     if (TURNSTILE_ENABLED && !turnstileToken) {
@@ -103,7 +117,8 @@ export function PrescriptionUpload() {
 
     const form = new FormData(event.currentTarget);
     try {
-      const uploaded = await uploadFile(file, "prescription", "private");
+      const uploadPromises = files.map((f) => uploadFile(f, "prescription", "private"));
+      const uploadedAssets = await Promise.all(uploadPromises);
 
       const payload = {
         customerName: form.get("customerName"),
@@ -119,15 +134,16 @@ export function PrescriptionUpload() {
           phone: form.get("doctorPhone")
         },
         turnstileToken: turnstileToken || undefined,
-        uploads: [{
+        uploads: uploadedAssets.map((uploaded, idx) => ({
           publicId: uploaded.publicId,
-          originalName: uploaded.originalName || file.name,
+          originalName: uploaded.originalName || files[idx].name,
           guestClaimToken: uploaded.guestClaimToken
-        }]
+        }))
       };
 
       await api("/prescriptions", { method: "POST", body: JSON.stringify(payload) });
       setDone(true);
+      setFiles([]);
       setTurnstileToken("");
       setTurnstileResetKey((value) => value + 1);
     } catch (err) {
@@ -248,63 +264,107 @@ export function PrescriptionUpload() {
                   </select>
                 </label>
 
-                {/* Custom premium Drag and Drop file container */}
+                {/* Custom premium Drag and Drop file container (Multi-page support) */}
                 <div className="wide" style={{ position: "relative" }}>
-                  <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--ink)", display: "block", marginBottom: "8px" }}>
-                    Prescription Document (JPG, PNG, WebP, or PDF)
-                  </span>
-                  
-                  <div 
-                    className={`custom-upload-zone ${dragActive ? "drag-active" : ""} ${file ? "has-file" : ""}`}
-                    onDragEnter={handleDrag}
-                    onDragOver={handleDrag}
-                    onDragLeave={handleDrag}
-                    onDrop={handleDrop}
-                    style={{
-                      border: "2px dashed var(--line)",
-                      borderRadius: "16px",
-                      padding: "32px 20px",
-                      textAlign: "center",
-                      background: dragActive ? "var(--bg-2)" : "var(--surface)",
-                      cursor: "pointer",
-                      transition: "all 0.2s var(--ease)",
-                      position: "relative"
-                    }}
-                  >
-                    <input 
-                      type="file" 
-                      id="prescription-file-input"
-                      name="prescription" 
-                      accept="image/jpeg,image/png,image/webp,application/pdf"
-                      onChange={handleFileInput}
-                      style={{ display: "none" }}
-                    />
-                    
-                    {!file ? (
-                      <label htmlFor="prescription-file-input" style={{ cursor: "pointer", display: "block", margin: 0 }}>
-                        <UploadCloud size={36} style={{ color: "var(--gold)", marginBottom: "12px" }} />
-                        <strong style={{ display: "block", fontSize: "0.95rem" }}>Drag &amp; Drop your prescription here</strong>
-                        <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>or click to browse local files (Max size: {uploadPolicy.maxUploadMb}MB)</span>
-                      </label>
-                    ) : (
-                      <div className="upload-preview-container" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "16px" }}>
-                        {previewUrl ? (
-                          <img src={previewUrl} alt="Prescription preview" style={{ width: "64px", height: "64px", objectFit: "cover", borderRadius: "10px", border: "1px solid var(--line)" }} />
-                        ) : (
-                          <div style={{ width: "64px", height: "64px", background: "var(--bg-2)", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid var(--line)" }}>
-                            <FileText size={28} style={{ color: "var(--gold)" }} />
-                          </div>
-                        )}
-                        <div style={{ textAlign: "left", maxWidth: "250px" }}>
-                          <strong style={{ fontSize: "0.85rem", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{file.name}</strong>
-                          <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>{(file.size / (1024 * 1024)).toFixed(2)} MB</span>
-                        </div>
-                        <button type="button" className="button ghost" onClick={handleRemoveFile} style={{ padding: "4px 8px", minHeight: "auto", borderRadius: "8px" }} aria-label="Remove uploaded file">
-                          <X size={15} />
-                        </button>
-                      </div>
-                    )}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                    <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--ink)" }}>
+                      Prescription Documents ({files.length}/5 pages)
+                    </span>
+                    <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
+                      JPG, PNG, WebP, or PDF (Max {uploadPolicy.maxUploadMb}MB per file)
+                    </span>
                   </div>
+                  
+                  {files.length < 5 && (
+                    <div
+                      className={`custom-upload-zone ${dragActive ? "drag-active" : ""}`}
+                      onDragEnter={handleDrag}
+                      onDragOver={handleDrag}
+                      onDragLeave={handleDrag}
+                      onDrop={handleDrop}
+                      style={{
+                        border: "2px dashed var(--line)",
+                        borderRadius: "16px",
+                        padding: files.length > 0 ? "20px 16px" : "32px 20px",
+                        textAlign: "center",
+                        background: dragActive ? "var(--bg-2)" : "var(--surface)",
+                        cursor: "pointer",
+                        transition: "all 0.2s var(--ease)",
+                        position: "relative",
+                        marginBottom: files.length > 0 ? "16px" : "0"
+                      }}
+                    >
+                      <input
+                        type="file"
+                        id="prescription-file-input"
+                        name="prescription"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                        multiple
+                        onChange={handleFileInput}
+                        style={{ display: "none" }}
+                      />
+
+                      <label htmlFor="prescription-file-input" style={{ cursor: "pointer", display: "block", margin: 0 }}>
+                        <UploadCloud size={files.length > 0 ? 28 : 36} style={{ color: "var(--gold)", marginBottom: "8px" }} />
+                        <strong style={{ display: "block", fontSize: "0.92rem" }}>
+                          {files.length > 0 ? "+ Add another page or doctor note" : "Drag & Drop your prescription here"}
+                        </strong>
+                        <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+                          {files.length > 0 ? `You can add ${5 - files.length} more file(s)` : "or click to browse local files (Supports multi-page documents)"}
+                        </span>
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Render uploaded pages grid */}
+                  {previews.length > 0 && (
+                    <div className="uploaded-pages-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "12px", marginTop: "12px" }}>
+                      {previews.map((p, idx) => (
+                        <div
+                          key={idx}
+                          className="page-preview-card"
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "12px",
+                            padding: "10px 12px",
+                            borderRadius: "12px",
+                            border: "1px solid var(--line)",
+                            background: "var(--surface-2)",
+                            position: "relative"
+                          }}
+                        >
+                          <span style={{ position: "absolute", top: "-6px", left: "8px", background: "var(--gold)", color: "#000", fontSize: "0.65rem", fontWeight: 800, padding: "1px 6px", borderRadius: "10px" }}>
+                            Page {idx + 1}
+                          </span>
+                          {p.url ? (
+                            <img src={p.url} alt={`Page ${idx + 1}`} style={{ width: "44px", height: "44px", objectFit: "cover", borderRadius: "8px", border: "1px solid var(--line)", flexShrink: 0 }} />
+                          ) : (
+                            <div style={{ width: "44px", height: "44px", background: "var(--bg-2)", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid var(--line)", flexShrink: 0 }}>
+                              <FileText size={20} style={{ color: "var(--gold)" }} />
+                            </div>
+                          )}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <strong style={{ fontSize: "0.8rem", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                              {p.file.name}
+                            </strong>
+                            <span style={{ fontSize: "0.72rem", color: "var(--muted)" }}>
+                              {(p.file.size / (1024 * 1024)).toFixed(2)} MB
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="button ghost"
+                            onClick={() => handleRemoveFile(idx)}
+                            style={{ padding: "4px", minHeight: "auto", borderRadius: "6px", color: "var(--red)", flexShrink: 0 }}
+                            aria-label={`Remove page ${idx + 1}`}
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <label className="wide">
@@ -322,8 +382,8 @@ export function PrescriptionUpload() {
 
               <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
 
-              <button className="button primary full" type="submit" disabled={loading || !file || (TURNSTILE_ENABLED && !turnstileToken)} style={{ minHeight: "46px" }}>
-                {loading ? "Uploading Securely..." : "Submit Prescription for Review"}
+              <button className="button primary full" type="submit" disabled={loading || files.length === 0 || (TURNSTILE_ENABLED && !turnstileToken)} style={{ minHeight: "46px" }}>
+                {loading ? "Uploading Securely..." : files.length > 1 ? `Submit ${files.length} Pages for Review` : "Submit Prescription for Review"}
               </button>
             </form>
           )}

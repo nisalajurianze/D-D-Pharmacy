@@ -144,7 +144,7 @@ publicRoutes.get("/content", activeContent.list);
 publicRoutes.get("/invoices/verify/:orderNumber", verifyInvoicePublic);
 publicRoutes.get("/orders/lookup", orderRateLimiter, lookupGuestOrder);
 publicRoutes.get("/orders/coupons/validate/:code", validateCoupon);
-publicRoutes.post("/orders/guest-checkout", orderRateLimiter, validate(guestCheckoutSchema), createGuestCheckoutOrder);
+publicRoutes.post("/orders/guest-checkout", verifyTurnstile, orderRateLimiter, validate(guestCheckoutSchema), createGuestCheckoutOrder);
 publicRoutes.post("/webhooks/payment", paymentWebhook);
 publicRoutes.post("/chatbot", messageRateLimiter, verifyTurnstile, validate(chatbotSchema), chatbot);
 publicRoutes.post(

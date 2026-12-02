@@ -9,8 +9,12 @@ function persistUserHint(user) {
     localStorage.removeItem(USER_CACHE_KEY);
     return;
   }
-  const { _id, name, email, phone, role, avatar, loyaltyPoints, emailVerifiedAt, selectedBranch } = user;
-  localStorage.setItem(USER_CACHE_KEY, JSON.stringify({ _id, name, email, phone, role, avatar, loyaltyPoints, emailVerifiedAt, selectedBranch }));
+  const { _id, id, name, email, phone, role, avatar, loyaltyPoints, emailVerifiedAt, selectedBranch } = user;
+  const resolvedId = _id || id;
+  localStorage.setItem(
+    USER_CACHE_KEY,
+    JSON.stringify({ _id: resolvedId, id: resolvedId, name, email, phone, role, avatar, loyaltyPoints, emailVerifiedAt, selectedBranch })
+  );
 }
 
 export function AuthProvider({ children }) {
@@ -37,10 +41,12 @@ export function AuthProvider({ children }) {
           persistUserHint(null);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
-        setUser(null);
-        persistUserHint(null);
+        if (err?.status === 401 || err?.status === 403) {
+          setUser(null);
+          persistUserHint(null);
+        }
       })
       .finally(() => active && setLoading(false));
     return () => {

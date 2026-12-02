@@ -174,6 +174,7 @@ function HeroContentEditor() {
             <p style={{ margin: 0 }}>Select or drag a transparent/clean product photo for the homepage hero section.</p>
             <input 
               type="file" 
+              aria-label="Upload homepage hero image"
               accept="image/*" 
               className="file-input" 
               style={{ display: 'block', marginTop: '10px' }} 

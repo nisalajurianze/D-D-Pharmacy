@@ -11,29 +11,29 @@ function audiencesForRole(role) {
   return ["Admin", "Staff", "All"];
 }
 
+const unaddressedFilter = { $or: [{ recipient: { $exists: false } }, { recipient: null }] };
+
 function notificationVisibilityFilters(req) {
   return {
     $or: [
       { recipient: req.user._id },
-      { recipient: { $exists: false }, audience: { $in: audiencesForRole(req.user.role) } }
+      { ...unaddressedFilter, audience: { $in: audiencesForRole(req.user.role) } }
     ]
   };
 }
 
 async function notificationFilters(req, unreadOnly = false) {
   const filters = notificationVisibilityFilters(req);
-  if (unreadOnly) filters.readAt = { $exists: false };
   if (unreadOnly) {
     const audienceReads = await NotificationRead.distinct("notification", { user: req.user._id });
     filters.$or = [
       { recipient: req.user._id, readAt: { $exists: false } },
       {
-        recipient: { $exists: false },
+        ...unaddressedFilter,
         audience: { $in: audiencesForRole(req.user.role) },
         _id: { $nin: audienceReads }
       }
     ];
-    delete filters.readAt;
   }
   if (req.query.type) {
     const groups = {
@@ -70,7 +70,11 @@ export const streamNotifications = (req, res) => {
   clients.get(userId).connections.add(res);
 
   const keepAliveInterval = setInterval(() => {
-    res.write("data: {\"type\":\"ping\"}\n\n");
+    try {
+      res.write("data: {\"type\":\"ping\"}\n\n");
+    } catch {
+      clearInterval(keepAliveInterval);
+    }
   }, 30000);
 
   req.on("close", () => {
@@ -88,13 +92,21 @@ export const streamNotifications = (req, res) => {
 export const broadcastNotification = (notification) => {
   const dataString = `data: ${JSON.stringify(notification)}\n\n`;
 
+  const safeWrite = (streamSet, res) => {
+    try {
+      if (!res.writableEnded) res.write(dataString);
+    } catch {
+      streamSet.delete(res);
+    }
+  };
+
   // Send to specific recipient
   if (notification.recipient) {
     const recipientId = String(notification.recipient);
     const clientData = clients.get(recipientId);
     if (clientData) {
       for (const res of clientData.connections) {
-        res.write(dataString);
+        safeWrite(clientData.connections, res);
       }
     }
   }
@@ -102,7 +114,7 @@ export const broadcastNotification = (notification) => {
   // Send to audience
   if (!notification.recipient && notification.audience) {
     const audience = notification.audience; // "Customer", "Admin", "Staff", "All"
-    for (const [userId, clientData] of clients.entries()) {
+    for (const [, clientData] of clients.entries()) {
       let matches = false;
       if (audience === "All") {
         matches = true;
@@ -113,10 +125,10 @@ export const broadcastNotification = (notification) => {
       } else if (audience === "Customer" && clientData.role === "Customer") {
         matches = true;
       }
-      
+
       if (matches) {
         for (const res of clientData.connections) {
-          res.write(dataString);
+          safeWrite(clientData.connections, res);
         }
       }
     }

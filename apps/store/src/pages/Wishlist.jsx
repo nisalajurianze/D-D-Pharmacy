@@ -5,6 +5,7 @@ import { useCart } from "../context/CartContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import PharmacyIcon from "../components/PharmacyIcon.jsx";
 import { EmptyState } from "../components/EmptyState.jsx";
+import { formatCurrency } from "../lib/formatters.js";
 
 export function Wishlist() {
   const [items, setItems] = useState([]);
@@ -172,8 +173,8 @@ export function Wishlist() {
                   <h3>{p.name}</h3>
                   <p className="category-name">{p.category?.name}</p>
                   <div className="price-row">
-                    <strong>Rs. {p.price?.toLocaleString()}</strong>
-                    {p.compareAtPrice && <s>Rs. {p.compareAtPrice.toLocaleString()}</s>}
+                    <strong>{formatCurrency(p.price)}</strong>
+                    {p.compareAtPrice && <s>{formatCurrency(p.compareAtPrice)}</s>}
                   </div>
                   <div className="card-actions">
                     <button className="button ghost full" type="button" onClick={() => removeWishlist(p._id)}>

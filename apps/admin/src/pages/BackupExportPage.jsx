@@ -120,7 +120,7 @@ export function BackupExportPage() {  const [dateRange, setDateRange] = useState
       const blob = await res.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${key}_export_${new Date().toISOString().split("T")[0]}.csv`;
+      a.download = `${key}_export_${new Date().toISOString().split("T")[0]}.${key === "analytics" ? "json" : "csv"}`;
       a.click();
       URL.revokeObjectURL(a.href);
       setDone(prev => ({ ...prev, [key]: new Date().toLocaleTimeString() }));
@@ -186,8 +186,8 @@ export function BackupExportPage() {  const [dateRange, setDateRange] = useState
 
       <div className="analytics-filter-bar">
         <span style={{color:"var(--muted)", fontWeight: 800, fontSize: "0.84rem"}}>Date range:</span>
-        <div className="search-field"><span>From</span><input type="date" value={dateRange.from} onChange={e => setDateRange(r => ({...r, from: e.target.value}))} /></div>
-        <div className="search-field"><span>To</span><input type="date" value={dateRange.to} onChange={e => setDateRange(r => ({...r, to: e.target.value}))} /></div>
+        <div className="search-field"><span>From</span><input aria-label="Export start date" type="date" value={dateRange.from} onChange={e => setDateRange(r => ({...r, from: e.target.value}))} /></div>
+        <div className="search-field"><span>To</span><input aria-label="Export end date" type="date" value={dateRange.to} onChange={e => setDateRange(r => ({...r, to: e.target.value}))} /></div>
         <button className="button ghost" onClick={handleRefreshDone}><RefreshCcw size={14} /> Reset</button>
       </div>
 

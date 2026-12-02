@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-labelledby="title description">
+  <title id="title">Pharmacy product placeholder</title>
+  <desc id="description">A clean pharmacy cross and medicine package illustration.</desc>
+  <rect width="800" height="520" fill="#f4f6f8"/>
+  <rect x="238" y="112" width="324" height="296" rx="28" fill="#ffffff" stroke="#d8dee6" stroke-width="8"/>
+  <path d="M356 170h88v54h54v88h-54v54h-88v-54h-54v-88h54z" fill="#e7b91f"/>
+  <path d="M290 382h220" stroke="#253347" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="400" cy="260" r="194" fill="none" stroke="#e7b91f" stroke-width="10" opacity=".2"/>
+</svg>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Box, Calendar, Camera, PackageCheck, PackageX, RefreshCcw, ScanLine, Search } from "lucide-react";
 import { api } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 import { TableSkeleton } from "../components/Skeleton.jsx";
 
 export function InventoryPage() {
@@ -159,12 +160,12 @@ export function InventoryPage() {
       </div>
 
       <div className="metric-grid" style={{ marginBottom: "24px" }}>
-        <MetricCard icon={PackageCheck} label="In Stock" value={summary?.totalProducts - (summary?.lowStock || 0) - (summary?.outOfStock || 0) || 0} />
+        <MetricCard icon={PackageCheck} label="In Stock" value={Math.max(0, (summary?.totalProducts || 0) - (summary?.lowStock || 0) - (summary?.outOfStock || 0))} />
         <MetricCard icon={AlertTriangle} label="Low Stock" value={summary?.lowStock || 0} warn />
         <MetricCard icon={PackageX} label="Out of Stock" value={summary?.outOfStock || 0} danger />
         <MetricCard icon={Calendar} label="Expiring Soon" value={summary?.expiringSoon || 0} warn />
         <MetricCard icon={Box} label="Expired" value={summary?.expired || 0} danger />
-        <MetricCard icon={Box} label="Inventory Value" value={summary?.inventoryValue ? `Rs. ${summary.inventoryValue.toLocaleString()}` : "Rs. 0"} />
+        <MetricCard icon={Box} label="Inventory Value" value={summary?.inventoryValue ? `${formatCurrency(summary.inventoryValue)}` : "Rs. 0"} />
       </div>
 
       <div className="resource-card inventory-scanner">
@@ -186,7 +187,11 @@ export function InventoryPage() {
             <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={(event) => decodeBarcodeImage(event.target.files?.[0])} />
           </label>
         </form>
-        {scannerMessage && <div className="form-error">{scannerMessage}</div>}
+        {scannerMessage && (
+          <div className={scannerMessage.toLowerCase().includes("saved") ? "form-success" : "form-error"}>
+            {scannerMessage}
+          </div>
+        )}
         {scannerResult && (
           <>
             <div className="scanner-result">

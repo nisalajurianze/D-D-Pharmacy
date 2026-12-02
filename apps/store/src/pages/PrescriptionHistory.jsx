@@ -4,6 +4,7 @@ import { api } from "../lib/api.js";
 import { Bell, Circle, FileText, RefreshCcw, User } from "lucide-react";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { formatDate } from "../lib/formatters.js";
 
 export function PrescriptionHistory() {
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -36,16 +37,6 @@ export function PrescriptionHistory() {
     } finally {
       setLoading(false);
     }
-  }
-
-  function formatDate(dateString) {
-    return new Date(dateString).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit"
-    });
   }
 
   function startRepeatPrescription(prescription) {
@@ -133,10 +124,16 @@ export function PrescriptionHistory() {
                     <h4>Uploaded Files:</h4>
                     <div className="upload-list">
                       {prescription.uploads.map((upload, index) => (
-                        <div key={index} className="upload-item">
+                        <a
+                          key={index}
+                          href={upload.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="upload-item"
+                        >
                           <FileText size={20} />
-                          <span>{upload.originalName || `File ${index + 1}`}</span>
-                        </div>
+                          <span>{upload.originalName || `File ${index + 1}`} ↗</span>
+                        </a>
                       ))}
                     </div>
                   </div>
@@ -146,6 +143,28 @@ export function PrescriptionHistory() {
                   <div className="message-box">
                     <h4>Message / Notes:</h4>
                     <p>{prescription.message}</p>
+                  </div>
+                )}
+
+                {prescription.pharmacistReply && (
+                  <div className="safe-note" style={{ marginTop: "10px" }}>
+                    <strong>Pharmacist reply:</strong> {prescription.pharmacistReply}
+                  </div>
+                )}
+
+                {(prescription.doctorVerification?.status || prescription.prescriptionExpiresAt || prescription.linkedOrder) && (
+                  <div className="prescription-meta-row" style={{ display: "flex", flexWrap: "wrap", gap: "10px", margin: "12px 0", fontSize: "0.85rem" }}>
+                    {prescription.doctorVerification?.status && (
+                      <span className="chip outlined">Verification: {prescription.doctorVerification.status}</span>
+                    )}
+                    {prescription.prescriptionExpiresAt && (
+                      <span className="chip outlined">Valid until {formatDate(prescription.prescriptionExpiresAt)}</span>
+                    )}
+                    {prescription.linkedOrder && (
+                      <Link className="chip" to={`/orders/${prescription.linkedOrder._id || prescription.linkedOrder}`}>
+                        Linked Order #{prescription.linkedOrder.orderNumber || "View"} ↗
+                      </Link>
+                    )}
                   </div>
                 )}
 

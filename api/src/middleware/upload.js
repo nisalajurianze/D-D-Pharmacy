@@ -16,7 +16,9 @@ const allowedExtensions = {
 };
 
 function validateFileExtension(file) {
-  const ext = file.originalname.slice(file.originalname.lastIndexOf(".")).toLowerCase();
+  const dotIdx = file.originalname.lastIndexOf(".");
+  if (dotIdx <= 0) return false;
+  const ext = file.originalname.slice(dotIdx).toLowerCase();
   const expected = allowedExtensions[file.mimetype];
   if (expected && !expected.includes(ext)) {
     return false;
@@ -41,7 +43,7 @@ export const upload = multer({
       callback(new ApiError(400, "File extension does not match the file type"));
       return;
     }
-    const suspiciousPatterns = [/\.\./, /<script/i, /%00/, /exec\(/i];
+    const suspiciousPatterns = [/\.\./, /<script/i, /%00/, /\0/, /[\\/]/, /exec\(/i];
     if (suspiciousPatterns.some((p) => p.test(file.originalname))) {
       callback(new ApiError(400, "Invalid filename detected"));
       return;

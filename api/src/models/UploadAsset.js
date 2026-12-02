@@ -19,7 +19,11 @@ const uploadAssetSchema = new mongoose.Schema(
     relatedModel: { type: String, trim: true, maxlength: 80 },
     relatedId: mongoose.Schema.Types.ObjectId,
     guestClaimTokenHash: { type: String, select: false, maxlength: 64 },
-    guestClaimExpiresAt: { type: Date, select: false }
+    guestClaimExpiresAt: { type: Date, select: false },
+    scanStatus: { type: String, enum: ["quarantined", "clean", "failed", "rejected"], default: "clean" },
+    scanEngine: { type: String, default: null },
+    scanResult: { type: String, default: null },
+    scannedAt: { type: Date, default: null }
   },
   { timestamps: true }
 );

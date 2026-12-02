@@ -48,7 +48,10 @@ export function App() {
                 if (key === "products") return <Route key={key} path={section.path.replace("/admin/", "")} element={<ProductManagementPage />} />;
                 if (key === "categories") return <Route key={key} path={section.path.replace("/admin/", "")} element={<CategoryManagementPage />} />;
                 if (key === "prescriptions") return <Route key={key} path={section.path.replace("/admin/", "")} element={<PrescriptionList />} />;
-                if (key === "analytics" || key === "revenue" || key === "customer-analytics") return <Route key={key} path={section.path.replace("/admin/", "")} element={<AnalyticsPage />} />;
+                if (key === "analytics" || key === "revenue" || key === "customer-analytics") {
+                  const initialTab = key === "revenue" ? "revenue" : key === "customer-analytics" ? "customers" : "sales";
+                  return <Route key={key} path={section.path.replace("/admin/", "")} element={<AnalyticsPage key={key} initialTab={initialTab} />} />;
+                }
                 if (key === "users") return <Route key={key} path={section.path.replace("/admin/", "")} element={<UserManagementPage />} />;
                 if (key === "roles") return <Route key={key} path={section.path.replace("/admin/", "")} element={<RoleManagementPage />} />;
                 if (key === "coupons") return <Route key={key} path={section.path.replace("/admin/", "")} element={<CouponManagementPage />} />;
@@ -60,11 +63,11 @@ export function App() {
                 if (key === "exports") return <Route key={key} path={section.path.replace("/admin/", "")} element={<BackupExportPage />} />;
                 if (key === "inventory") return <Route key={key} path={section.path.replace("/admin/", "")} element={<InventoryPage />} />;
                 if (key === "payments") return <Route key={key} path={section.path.replace("/admin/", "")} element={<PaymentSettings />} />;
-                if (key === "crm") return <Route key={key} path={section.path.replace("/admin/", "")} element={<CrmPage section={section} />} />;
-                if (key === "content") return <Route key={key} path={section.path.replace("/admin/", "")} element={<ContentCmsPage section={section} />} />;
-                if (key === "manual-orders") return <Route key={key} path={section.path.replace("/admin/", "")} element={<ManualOrderPage />} />;
-                if (key.includes("settings") || key === "loyalty" || key === "upload-policy" || key === "footer") return <Route key={key} path={section.path.replace("/admin/", "")} element={<SettingsPage section={section} />} />;
-                return <Route key={key} path={section.path.replace("/admin/", "")} element={<ResourcePage section={section} />} />;
+                if (key === "crm") return <Route key={key} path={section.path.replace("/admin/", "")} element={<CrmPage key={key} section={section} />} />;
+                if (key === "content") return <Route key={key} path={section.path.replace("/admin/", "")} element={<ContentCmsPage key={key} section={section} />} />;
+                if (key === "manual-orders") return <Route key={key} path={section.path.replace("/admin/", "")} element={<ManualOrderPage key={key} />} />;
+                if (key.includes("settings") || key === "loyalty" || key === "upload-policy" || key === "footer") return <Route key={key} path={section.path.replace("/admin/", "")} element={<SettingsPage key={key} section={section} />} />;
+                return <Route key={key} path={section.path.replace("/admin/", "")} element={<ResourcePage key={key} section={section} />} />;
               })}
             <Route path="chat/:id" element={<ChatDetailAdmin />} />
             <Route path="product-questions/:id" element={<ProductQuestionDetail />} />

@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, BarChart3, ClipboardList, PackagePlus, Pill, ShieldCheck } from "lucide-react";
 import { adminNavGroups } from "../data/adminSections.js";
 import { api } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 import { InteractiveChart } from "../components/InteractiveChart.jsx";
 
 export function Dashboard() {
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
 
   useEffect(() => {
@@ -18,9 +20,13 @@ export function Dashboard() {
         const nextMetrics = await api("/admin/dashboard");
         if (!active) return;
         setMetrics(nextMetrics);
+        setLoadError("");
         setLastUpdated(new Date());
       } catch (err) {
-        if (active) console.error("Error loading dashboard metrics:", err);
+        if (active) {
+          console.error("Error loading dashboard metrics:", err);
+          if (!silent) setLoadError(err.message || "Unable to load dashboard metrics.");
+        }
       } finally {
         if (active && !silent) setLoading(false);
       }
@@ -46,8 +52,8 @@ export function Dashboard() {
     { label: "Expiry alerts", value: metrics?.expiryAlerts ?? "-" },
     { label: "New messages", value: metrics?.newMessages ?? "-" },
     { label: "Pending payment receipts", value: metrics?.pendingReceipts ?? "-" },
-    { label: "Revenue today", value: metrics ? `Rs. ${Number(metrics.revenueToday || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}` : "-" },
-    { label: "Revenue month", value: metrics ? `Rs. ${Number(metrics.revenueMonth || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}` : "-" },
+    { label: "Revenue today", value: metrics ? `${formatCurrency(Number(metrics.revenueToday || 0))}` : "-" },
+    { label: "Revenue month", value: metrics ? `${formatCurrency(Number(metrics.revenueMonth || 0))}` : "-" },
     { label: "New customers", value: metrics?.newCustomers ?? "-" },
     { label: "Active complaints", value: metrics?.activeComplaints ?? "-" }
   ];
@@ -60,18 +66,31 @@ export function Dashboard() {
         <p>Fast cards, backend aggregation targets, quick actions, and mobile-friendly admin tables that become cards on small screens.</p>
         {lastUpdated && <small className="muted-copy">Updated {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>}
       </div>
+      {loadError && <div className="form-error" style={{ marginBottom: 16 }}>{loadError}</div>}
       
       <div className="metric-grid">
-        {cards.map(({ label, value }) => (
-          <article className={`metric-card ${loading ? "skeleton-card" : ""}`} key={label}>
-            <span>{label}</span>
-            {loading ? (
-              <div className="skeleton-line short" style={{ height: "24px", marginTop: "8px" }} />
-            ) : (
-              <strong>{value}</strong>
-            )}
-          </article>
-        ))}
+        {cards.map(({ label, value }) => {
+          const isUrgent = (label === "Pending prescriptions" && Number(metrics?.pendingPrescriptions || 0) > 0) ||
+                           (label === "Pending payment receipts" && Number(metrics?.pendingReceipts || 0) > 0) ||
+                           (label === "Low stock products" && Number(metrics?.lowStockProducts || 0) > 0);
+          return (
+            <article
+              className={`metric-card ${loading ? "skeleton-card" : ""} ${isUrgent ? "urgent-card" : ""}`}
+              key={label}
+              style={isUrgent ? { borderColor: "var(--gold)", background: "linear-gradient(145deg, var(--surface), var(--surface-2))" } : undefined}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span>{label}</span>
+                {isUrgent && <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "var(--gold)", boxShadow: "0 0 8px var(--gold)" }} />}
+              </div>
+              {loading ? (
+                <div className="skeleton-line short" style={{ height: "24px", marginTop: "8px" }} />
+              ) : (
+                <strong style={isUrgent ? { color: "var(--gold)" } : undefined}>{value}</strong>
+              )}
+            </article>
+          );
+        })}
       </div>
 
       <div className="quick-actions">
@@ -133,7 +152,7 @@ export function Dashboard() {
                 <Link className="dashboard-list-row" to={`/admin/orders?search=${encodeURIComponent(order.orderNumber)}`} key={order._id}>
                   <ClipboardList size={16} />
                   <span>{order.orderNumber}{hasEditRequest ? " - edit requested" : ""}</span>
-                  <strong>Rs. {Number(order.total || 0).toLocaleString()}</strong>
+                  <strong>{formatCurrency(Number(order.total || 0))}</strong>
                 </Link>
               );
             }) : <p className="muted-copy">No pending orders.</p>}
@@ -146,8 +165,8 @@ export function Dashboard() {
           <h2>Monthly target</h2>
           <div className="target-progress">
             <div>
-              <strong>Rs. {Number(metrics?.monthlyTarget?.achieved || 0).toLocaleString()}</strong>
-              <span>of Rs. {Number(metrics?.monthlyTarget?.value || 0).toLocaleString()}</span>
+              <strong>{formatCurrency(Number(metrics?.monthlyTarget?.achieved || 0))}</strong>
+              <span>of {formatCurrency(Number(metrics?.monthlyTarget?.value || 0))}</span>
             </div>
             <div className="target-track" aria-label="Monthly revenue target progress">
               <span style={{ width: `${metrics?.monthlyTarget?.progress || 0}%` }} />

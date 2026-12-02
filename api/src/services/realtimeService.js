@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { allowedOrigins, env } from "../config/env.js";
 import { User } from "../models/User.js";
 import { ChatConversation } from "../models/ChatConversation.js";
+import { rewritePrivateAssetLinks } from "./privateAssetAccessService.js";
 
 let io;
 
@@ -16,13 +17,23 @@ export function initializeRealtime(server) {
 
   io.use(async (socket, next) => {
     try {
-      const token = readCookie(socket.handshake.headers.cookie, "accessToken");
+      const authHeader = socket.handshake.headers?.authorization;
+      const bearerToken = authHeader && authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7).trim()
+        : null;
+      const token =
+        readCookie(socket.handshake.headers?.cookie, "accessToken") ||
+        socket.handshake.auth?.token ||
+        bearerToken;
+
       if (!token) return next(new Error("Authentication required"));
       const payload = jwt.verify(token, env.JWT_SECRET);
       const user = await User.findById(payload.sub).select("+passwordChangedAt");
       if (!user || user.status !== "Active") return next(new Error("Account is not active"));
-      const issuedAt = new Date((payload.iat || 0) * 1000);
-      if (user.passwordChangedAt && user.passwordChangedAt > issuedAt) return next(new Error("Token is no longer valid"));
+      if (user.passwordChangedAt) {
+        const changedAtSec = Math.floor(user.passwordChangedAt.getTime() / 1000);
+        if (changedAtSec > Number(payload.iat || 0)) return next(new Error("Token is no longer valid"));
+      }
       socket.user = user;
       return next();
     } catch {
@@ -60,11 +71,12 @@ export function initializeRealtime(server) {
 
 export function emitChatUpdated(conversation, event = "chat:updated") {
   if (!io || !conversation?._id) return;
-  io.to(`chat:${conversation._id}`).emit(event, conversation);
+  const payload = rewritePrivateAssetLinks(conversation);
+  io.to(`chat:${conversation._id}`).emit(event, payload);
   if (conversation.customer?._id || conversation.customer) {
-    io.to(`user:${conversation.customer?._id || conversation.customer}`).emit(event, conversation);
+    io.to(`user:${conversation.customer?._id || conversation.customer}`).emit(event, payload);
   }
-  io.to("staff").emit(event, conversation);
+  io.to("staff").emit(event, payload);
 }
 
 export function emitChatSeen(conversationId) {
@@ -74,12 +86,19 @@ export function emitChatSeen(conversationId) {
 
 export function emitOrderCreated(order) {
   if (!io || !order) return;
-  io.to("staff").emit("order:created", order);
+  io.to("staff").emit("order:created", rewritePrivateAssetLinks(order));
 }
 
 export function emitPrescriptionUploaded(prescription) {
   if (!io || !prescription) return;
-  io.to("staff").emit("prescription:uploaded", prescription);
+  io.to("staff").emit("prescription:uploaded", rewritePrivateAssetLinks(prescription));
+}
+
+export async function closeRealtime() {
+  if (io) {
+    await io.close();
+    io = null;
+  }
 }
 
 async function canAccessConversation(user, conversationId) {

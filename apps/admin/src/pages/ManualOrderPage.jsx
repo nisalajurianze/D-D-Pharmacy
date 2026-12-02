@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { api } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 import { useToast } from "../components/ToastProvider.jsx";
 
 function orderItemKey(productId, variantId) {
@@ -44,6 +45,39 @@ export function ManualOrderPage() {
       })
       .catch(() => setBranches([]));
   }, []);
+
+  useEffect(() => {
+    if (!linkedPrescriptionId) return;
+    api(`/prescriptions/${linkedPrescriptionId}`)
+      .then((rx) => {
+        if (!rx) return;
+        setFormData((current) => ({
+          ...current,
+          customerId: rx.owner?._id || rx.owner || current.customerId,
+          customerName: rx.customerName || rx.owner?.name || current.customerName,
+          customerSearch: rx.customerName || rx.owner?.name || current.customerSearch,
+          customerEmail: rx.owner?.email || current.customerEmail,
+          customerPhone: rx.phone || rx.owner?.phone || current.customerPhone,
+          deliveryAddress: rx.address || current.deliveryAddress,
+          fulfillmentMethod: rx.preference === "Store Pickup" ? "Store Pickup" : "Delivery",
+          adminNotes: `Created from prescription #${rx.prescriptionReference || linkedPrescriptionId.slice(-6)}.${rx.message ? ` Customer note: ${rx.message}` : ""}`
+        }));
+
+        if (rx.ocrAssist?.suggestedMatches?.length > 0) {
+          const suggestedItems = rx.ocrAssist.suggestedMatches
+            .filter((m) => m.product && typeof m.product === "object")
+            .map((m) => ({
+              product: m.product,
+              selectedVariant: m.product.variants?.[0] || null,
+              quantity: 1
+            }));
+          if (suggestedItems.length > 0) {
+            setOrderItems(suggestedItems);
+          }
+        }
+      })
+      .catch((err) => addToast?.(err.message || "Failed to prefill prescription details.", "error"));
+  }, [linkedPrescriptionId, addToast]);
 
   useEffect(() => {
     const query = formData.customerSearch.trim();
@@ -94,7 +128,12 @@ export function ManualOrderPage() {
   }, []);
 
   const addProduct = useCallback((product) => {
-    const selectedVariant = product.variants?.[0] || null;
+    const selectedVariant = product.variants?.find((v) => v.stockStatus !== "Out of Stock") || product.variants?.[0] || null;
+    const isOutOfStock = selectedVariant ? selectedVariant.stockStatus === "Out of Stock" : product.stockStatus === "Out of Stock";
+    if (isOutOfStock) {
+      addToast?.(`${product.name} is currently out of stock.`, "warning");
+      return;
+    }
     const key = orderItemKey(product._id, selectedVariant?._id);
     setOrderItems((current) => {
       const existing = current.find((item) => orderItemKey(item.product._id, item.selectedVariant?._id) === key);
@@ -171,7 +210,7 @@ export function ManualOrderPage() {
         body: JSON.stringify(orderPayload)
       });
 
-      setFormData(initialFormData);
+      setFormData((prev) => ({ ...initialFormData, branch: prev.branch, prescriptionRequest: "" }));
       setOrderItems([]);
       setProductSearch("");
 
@@ -310,7 +349,7 @@ export function ManualOrderPage() {
                       <strong>{product.name}</strong>
                       <small>{product.sku || product.category?.name || "Product"} - {product.stockStatus}</small>
                     </span>
-                    <b>Rs. {product.price?.toLocaleString()}</b>
+                    <b>{formatCurrency(product.price)}</b>
                   </button>
                 ))}
               </div>
@@ -346,7 +385,7 @@ export function ManualOrderPage() {
                     onChange={(e) => updateItemQuantity(key, e.target.value)}
                     style={{ maxWidth: "90px" }}
                   />
-                  <span>Rs. {(price * item.quantity).toLocaleString()}</span>
+                  <span>{formatCurrency((price * item.quantity))}</span>
                   <button type="button" className="button ghost" onClick={() => removeItem(key)}>Remove</button>
                 </div>
               );})}

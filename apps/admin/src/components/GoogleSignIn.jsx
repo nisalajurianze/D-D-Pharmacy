@@ -33,6 +33,6 @@ export function GoogleSignIn({ onCredential }) {
     });
   }, [clientId, ready, onCredential]);
 
-  if (!clientId) return <div className="safe-note">Add VITE_GOOGLE_CLIENT_ID to enable Google sign-in.</div>;
+  if (!clientId) return null;
   return <div className="google-slot" ref={buttonRef} />;
 }

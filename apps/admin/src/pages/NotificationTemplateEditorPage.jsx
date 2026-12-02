@@ -37,10 +37,14 @@ export function NotificationTemplateEditorPage() {
   const [previewEmail, setPreviewEmail] = useState("");
   const [previewResult, setPreviewResult] = useState(null);
   const [previewSending, setPreviewSending] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
 
-  useEffect(() => { loadTemplates(); }, [query]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => loadTemplates(), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   async function loadTemplates() {
     setLoading(true);
@@ -123,7 +127,10 @@ export function NotificationTemplateEditorPage() {
   }
 
   async function handleSave() {
+    if (saving) return;
     if (!form.key.trim()) { setFormError("Template key is required."); return; }
+    setSaving(true);
+    setFormError("");
     try {
       if (mode === "create") {
         await api("/admin/notification-templates", { method: "POST", body: JSON.stringify(form) });
@@ -133,8 +140,9 @@ export function NotificationTemplateEditorPage() {
         setFormSuccess("Template updated.");
       }
       loadTemplates();
-      setQuery("");
+      setModalOpen(false);
     } catch (err) { setFormError(err.message || "Save failed."); }
+    finally { setSaving(false); }
   }
 
   function bodyPreview() {
@@ -196,7 +204,7 @@ export function NotificationTemplateEditorPage() {
         <p>Define email and in-app notification templates with live variable substitution.</p>
       </div>
       <div className="resource-toolbar">
-        <div className="search-field"><input placeholder="Search templates…" value={query} onChange={e => setQuery(e.target.value)} /></div>
+        <div className="search-field"><input aria-label="Search notification templates" placeholder="Search templates…" value={query} onChange={e => setQuery(e.target.value)} /></div>
         <button className="button primary" onClick={openCreate}><Plus size={16} /> Create template</button>
       </div>
       <div className="table-wrap">

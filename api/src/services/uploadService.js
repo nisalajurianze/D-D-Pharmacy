@@ -4,17 +4,13 @@ import { UploadAsset } from "../models/UploadAsset.js";
 import { UploadPolicy } from "../models/Settings.js";
 import { ApiError } from "../utils/ApiError.js";
 import { env } from "../config/env.js";
+import { scanBuffer } from "./malwareScanService.js";
+import { AuditLog } from "../models/AuditLog.js";
 
 const defaultAllowedMimeTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const defaultPrivatePurposes = ["prescription", "payment_receipt", "complaint_attachment", "chat_attachment", "review_photo"];
 
-// Stub for malware scanning
-async function scanBufferForMalware(buffer) {
-  // In a real scenario, this connects to a local ClamAV daemon
-  // const scanner = require("clamav.js");
-  // return await scanner.scanBuffer(buffer);
-  return false; // Safely return false for stub
-}
+// Removed old stub in favor of separate scanBuffer import
 
 function uploadBuffer(file, options) {
   return new Promise((resolve, reject) => {
@@ -76,14 +72,52 @@ export async function uploadToCloudinary({ file, purpose, owner, access = "priva
     overwrite: false
   };
 
-  // Add auto-moderation for images to prevent malicious or inappropriate content
-  if (resourceType === "image") {
+  let scanInfo = { status: "clean", engine: "N/A", result: "N/A", scannedAt: null };
+
+  // Optional AWS Rekognition moderation (only attach when explicitly configured on Cloudinary account)
+  if (resourceType === "image" && process.env.CLOUDINARY_MODERATION === "aws_rek") {
     options.moderation = "aws_rek";
   } else if (resourceType === "raw" && file.mimetype === "application/pdf") {
-    // Stub for ClamAV / AWS GuardDuty malware scan for PDF files.
-    // In a real production deployment, buffer would be piped to ClamAV socket here.
-    const isMalware = await scanBufferForMalware(file.buffer);
-    if (isMalware) throw new ApiError(400, "Malware scan failed: File rejected for security reasons.");
+    try {
+      const scanResult = await scanBuffer(file.buffer);
+      if (!scanResult.clean) {
+        await AuditLog.create({
+          actor: owner,
+          actionType: "MALWARE_DETECTED",
+          targetType: "UploadAsset",
+          targetRecord: file.originalname,
+          metadata: {
+            fileName: file.originalname,
+            fileSize: file.size,
+            mimeType: file.mimetype,
+            scanEngine: scanResult.engine,
+            scanResult: scanResult.result
+          }
+        });
+        throw new ApiError(400, `Malware scan failed: File rejected for security reasons. Found signature: ${scanResult.result}`);
+      }
+      scanInfo = {
+        status: "clean",
+        engine: scanResult.engine,
+        result: scanResult.result,
+        scannedAt: new Date()
+      };
+    } catch (err) {
+      await AuditLog.create({
+        actor: owner,
+        actionType: "MALWARE_SCAN_FAILURE",
+        targetType: "UploadAsset",
+        targetRecord: file.originalname,
+        metadata: {
+          error: err.message,
+          fileName: file.originalname,
+          fileSize: file.size,
+          mimeType: file.mimetype
+        }
+      });
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(500, `Malware scan failed: Service temporarily unavailable or scanner timeout. Error: ${err.message}`);
+    }
   }
 
   const result = await uploadBuffer(file, options);
@@ -113,6 +147,10 @@ export async function uploadToCloudinary({ file, purpose, owner, access = "priva
     relatedModel,
     relatedId,
     guestClaimTokenHash,
-    guestClaimExpiresAt
+    guestClaimExpiresAt,
+    scanStatus: scanInfo.status,
+    scanEngine: scanInfo.engine,
+    scanResult: scanInfo.result,
+    scannedAt: scanInfo.scannedAt
   });
 }

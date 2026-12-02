@@ -42,10 +42,23 @@ export async function connectDatabase() {
       await mongoose.connect(fallbackUri, options);
       console.log("MongoDB connected to configured local fallback");
     } catch (localError) {
-      console.error("Local MongoDB connection also failed. Backend cannot start without a database.");
-      console.error("Original Cloud Error:", error.message);
-      console.error("Fallback Local Error:", localError.message);
-      process.exit(1);
+      console.log("Local MongoDB daemon not running. Spinning up in-memory MongoDB for local dev session...");
+      try {
+        const { MongoMemoryServer } = await import("mongodb-memory-server");
+        const mongod = await MongoMemoryServer.create();
+        const memUri = mongod.getUri("pharmacy-dev");
+        await mongoose.connect(memUri, options);
+        console.log("MongoDB connected to local in-memory instance at:", memUri);
+
+        const { autoSeedDevData } = await import("../scripts/autoSeed.js");
+        await autoSeedDevData();
+      } catch (memErr) {
+        console.error("Local MongoDB connection and in-memory server also failed.");
+        console.error("Original Cloud Error:", error.message);
+        console.error("Fallback Local Error:", localError.message);
+        console.error("In-memory Error:", memErr.message);
+        process.exit(1);
+      }
     }
   }
 }

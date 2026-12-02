@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { WifiOff } from "lucide-react";
 import { Navbar } from "./Navbar.jsx";
 import { Footer } from "./Footer.jsx";
 import { FloatingChatbot } from "./FloatingChatbot.jsx";
@@ -7,7 +8,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { api } from "../lib/api.js";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 const SITE_URL = (import.meta.env.VITE_SITE_URL || (typeof window !== "undefined" ? window.location.origin : "https://your-store.vercel.app")).replace(/\/$/, "");
 const ADMIN_ROLES = ["Super Admin", "Admin", "Pharmacist / Staff"];
 
@@ -36,7 +37,19 @@ export function Shell() {
   const { showToast } = useToast();
   const location = useLocation();
   const showToastRef = useRef(showToast);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
   const hideFloatingChatbot = ["/login", "/forgot-password", "/reset-password"].some((path) => location.pathname.startsWith(path));
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     showToastRef.current = showToast;
@@ -146,6 +159,12 @@ export function Shell() {
 
   return (
     <>
+      {!isOnline && (
+        <aside className="offline-network-banner" role="alert" style={{ background: "#dc2626", color: "#ffffff", padding: "10px 16px", textAlign: "center", fontSize: "0.85rem", fontWeight: 750, position: "sticky", top: 0, zIndex: 99999, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", boxShadow: "0 2px 10px rgba(0,0,0,0.3)" }}>
+          <WifiOff size={16} />
+          <span>No internet connection detected. Please check your network to avoid order or upload interruptions.</span>
+        </aside>
+      )}
       <Navbar />
       <main key={location.pathname} className="page-mount-transition">
         <Outlet />

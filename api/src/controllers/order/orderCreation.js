@@ -109,8 +109,24 @@ export const createCheckoutOrder = asyncHandler(async (req, res) => {
     throw new ApiError(403, "Verify your email before checkout. You can resend the verification email from Profile settings.");
   }
   const order = await withProductionTransaction(async () => {
-    const createdOrder = await buildOrderFromPayload(req.body, req.user);
+    const payload = req.validated.body;
+    const createdOrder = await buildOrderFromPayload(payload, req.user);
     await saveAndReserveInventory(createdOrder);
+    if (payload.prescriptionRequest) {
+      const claimRx = await PrescriptionRequest.findOneAndUpdate(
+        {
+          _id: payload.prescriptionRequest,
+          customer: req.user._id,
+          linkedOrder: { $exists: false },
+          status: { $nin: ["Completed", "Rejected/Closed"] }
+        },
+        { linkedOrder: createdOrder._id, status: "Order Created" },
+        { new: true }
+      );
+      if (!claimRx) {
+        throw new ApiError(400, "Selected prescription is invalid, expired, or already linked to another order");
+      }
+    }
     return createdOrder;
   });
 
@@ -132,7 +148,8 @@ export const createCheckoutOrder = asyncHandler(async (req, res) => {
 });
 
 export const createGuestCheckoutOrder = asyncHandler(async (req, res) => {
-  const { customerName, customerEmail, customerPhone } = req.body;
+  const payload = req.validated.body;
+  const { customerName, customerEmail, customerPhone } = payload;
   if (!customerName || !customerEmail || !customerPhone) {
     throw new ApiError(400, "Guest checkout requires name, email, and phone");
   }
@@ -140,8 +157,8 @@ export const createGuestCheckoutOrder = asyncHandler(async (req, res) => {
   const order = await withProductionTransaction(async () => {
     const createdOrder = await buildOrderFromPayload(
       {
-        ...req.body,
-        paymentMethod: req.body.paymentMethod || "Bank Transfer",
+        ...payload,
+        paymentMethod: payload.paymentMethod || "Bank Transfer",
         customerName,
         customerEmail,
         customerPhone
@@ -149,8 +166,24 @@ export const createGuestCheckoutOrder = asyncHandler(async (req, res) => {
       null
     );
     createdOrder.customerNotes = `${createdOrder.customerNotes || ""}`.trim();
-    createdOrder.statusTimeline.push({ status: createdOrder.status, note: "Guest checkout order created" });
+    if (!createdOrder.statusTimeline?.length) {
+      createdOrder.statusTimeline.push({ status: createdOrder.status, note: "Guest checkout order created" });
+    }
     await saveAndReserveInventory(createdOrder);
+    if (payload.prescriptionRequest) {
+      const claimRx = await PrescriptionRequest.findOneAndUpdate(
+        {
+          _id: payload.prescriptionRequest,
+          linkedOrder: { $exists: false },
+          status: { $nin: ["Completed", "Rejected/Closed"] }
+        },
+        { linkedOrder: createdOrder._id, status: "Order Created" },
+        { new: true }
+      );
+      if (!claimRx) {
+        throw new ApiError(400, "Selected prescription is unavailable or already linked to an order");
+      }
+    }
     return createdOrder;
   });
 
@@ -194,38 +227,51 @@ export const createManualOrder = asyncHandler(async (req, res) => {
   }
 
   const order = await withProductionTransaction(async () => {
-    const customer = req.body.customer || null;
-    const customerId = typeof customer === "object" ? customer?._id : customer;
+    const body = req.validated.body;
+    const customerId = body.customer && typeof body.customer === "object"
+      ? (body.customer._id || body.customer.id)
+      : body.customer;
     const customerDoc = customerId ? await User.findOne({ _id: customerId, role: "Customer" }) : null;
     if (customerId && !customerDoc) throw new ApiError(400, "Selected customer account was not found");
-    const linkedPrescription = req.body.prescriptionRequest
+    const linkedPrescription = body.prescriptionRequest
       ? await PrescriptionRequest.findOne({
-          _id: req.body.prescriptionRequest,
+          _id: body.prescriptionRequest,
           linkedOrder: { $exists: false },
           status: { $nin: ["Completed", "Rejected/Closed"] }
         })
       : null;
-    if (req.body.prescriptionRequest && !linkedPrescription) {
+    if (body.prescriptionRequest && !linkedPrescription) {
       throw new ApiError(400, "Prescription request is not available for order creation");
+    }
+    if (linkedPrescription?.prescriptionExpiresAt && new Date(linkedPrescription.prescriptionExpiresAt) < new Date(new Date().setHours(0, 0, 0, 0))) {
+      throw new ApiError(400, "Expired prescription requests cannot be linked to a new manual order");
     }
     const createdOrder = await buildOrderFromPayload(
       {
-        ...req.body,
-        paymentMethod: req.body.paymentMethod || "Bank Transfer"
+        ...body,
+        paymentMethod: body.paymentMethod || "Bank Transfer"
       },
       customerDoc,
       { allowCash: true }
     );
     createdOrder.createdByAdmin = true;
-    createdOrder.status = req.body.status || "Under Review";
-    createdOrder.statusTimeline.push({ status: createdOrder.status, note: "Manual order created", changedBy: req.user._id });
+    createdOrder.status = body.status || "Under Review";
+    createdOrder.statusTimeline = [{ status: createdOrder.status, note: "Manual order created", changedBy: req.user._id }];
     await saveAndReserveInventory(createdOrder, req.user._id);
 
     if (linkedPrescription) {
-      await PrescriptionRequest.findByIdAndUpdate(linkedPrescription._id, {
-        linkedOrder: createdOrder._id,
-        status: "Order Created"
-      });
+      const updatedRx = await PrescriptionRequest.findOneAndUpdate(
+        { _id: linkedPrescription._id, linkedOrder: { $exists: false } },
+        {
+          linkedOrder: createdOrder._id,
+          status: "Order Created",
+          $push: { statusTimeline: { status: "Order Created", note: `Linked manual order ${createdOrder.orderNumber}`, changedBy: req.user._id } }
+        },
+        { new: true }
+      );
+      if (!updatedRx) {
+        throw new ApiError(409, "Prescription request was already linked to another order");
+      }
     }
     return createdOrder;
   });
@@ -238,7 +284,7 @@ export const validateCoupon = asyncHandler(async (req, res) => {
   const subtotal = req.query.subtotal === undefined ? 0 : Number(req.query.subtotal);
 
   if (!code) throw new ApiError(400, "Coupon code is required");
-  if (subtotal < 0) throw new ApiError(400, "Invalid subtotal");
+  if (!Number.isFinite(subtotal) || subtotal < 0) throw new ApiError(400, "Invalid subtotal");
 
   const coupon = await Coupon.findOne({ code: code.toUpperCase(), active: true });
   if (!coupon) throw new ApiError(404, "Invalid coupon code");
@@ -309,6 +355,11 @@ async function buildOrderFromPayload(payload, user, { allowCash = false } = {}) 
       .map((row) => [branchInventoryKey(row.product, row.variantId), row])
   );
 
+  const totalsByProduct = new Map();
+  for (const item of payload.items) {
+    totalsByProduct.set(item.product, (totalsByProduct.get(item.product) || 0) + Number(item.quantity || 0));
+  }
+
   const items = payload.items.map((item) => {
     const product = productMap.get(item.product);
     if (!product) throw new ApiError(400, "One or more products are unavailable");
@@ -324,6 +375,15 @@ async function buildOrderFromPayload(payload, user, { allowCash = false } = {}) 
     const availableStock = branchInventory
       ? Math.min(globalAvailableStock, branchInventory.stockQuantity)
       : globalAvailableStock;
+    // Enforce medicine regulation quantity caps aggregated across duplicate line items per order
+    const totalProductQty = totalsByProduct.get(item.product) || item.quantity;
+    if (product.maxFulfillmentQuantity && totalProductQty > product.maxFulfillmentQuantity) {
+      throw new ApiError(400, `Quantity for "${product.name}" exceeds the maximum allowed limit of ${product.maxFulfillmentQuantity} units per order`);
+    }
+    // Enforce prescription uploads for Controlled schedule classification
+    if (product.medicineClassification === "Controlled" && !payload.prescriptionRequest) {
+      throw new ApiError(400, `"${product.name}" is a controlled substance. A valid pharmacist-reviewed prescription upload is required to complete this order.`);
+    }
     // SEC-02: Validate sufficient stock before building order
     if (availableStock < item.quantity) {
       throw new ApiError(400, `Not enough stock for "${product.name}" (${availableStock} available, ${item.quantity} requested)`);

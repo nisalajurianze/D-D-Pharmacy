@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../lib/api.js";
 import { EmptyState } from "../components/EmptyState.jsx";
 import { TurnstileWidget } from "../components/TurnstileWidget.jsx";
@@ -59,7 +60,7 @@ export function About() {
             <div className="form-card profile-card" style={{ padding: "20px" }}>
               <Clock size={24} className="gold-icon" />
               <h3 style={{ fontSize: "1rem", margin: "12px 0 6px 0" }}>Express Dispatch</h3>
-              <p style={{ fontSize: "0.82rem", margin: 0 }}>Temperature-monitored smart distribution for sensitive medicine and daily wellness packs.</p>
+              <p style={{ fontSize: "0.82rem", margin: 0 }}>Temperature-monitored smart distribution for sensitive medicine and daily wellness packs (available for selected items and regions).</p>
             </div>
           </div>
         </div>
@@ -91,7 +92,7 @@ export function About() {
             <div style={{ position: "absolute", top: "16px", right: "20px", fontSize: "2rem", fontWeight: 900, color: "var(--accent-soft)", opacity: 0.8 }}>03</div>
             <span style={{ fontSize: "0.8rem", color: "var(--gold)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px" }}>Step 03</span>
             <h3 style={{ margin: "8px 0", fontSize: "1.05rem" }}>Climate-Controlled Prep</h3>
-            <p style={{ fontSize: "0.82rem", color: "var(--muted)", margin: 0 }}>Medicines are packed under regulated temperature conditions in sealed containers to preserve clinical efficacy.</p>
+            <p style={{ fontSize: "0.82rem", color: "var(--muted)", margin: 0 }}>Medicines are packed under regulated temperature conditions in sealed containers to preserve clinical efficacy (where required by manufacturer specifications).</p>
           </div>
 
           <div className="form-card" style={{ padding: "24px", position: "relative" }}>
@@ -127,6 +128,7 @@ export function About() {
 
 export function Contact() {
   const [content, setContent] = useState(null);
+  const [storeSettings, setStoreSettings] = useState(null);
   
   // Custom contact form states
   const [name, setName] = useState("");
@@ -142,13 +144,15 @@ export function Contact() {
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
-    api("/content").then((res) => {
-      const docs = res?.docs || [];
-      if (docs.length > 0) {
-        const contactContent = docs.find(item => item.type === "contact" && item.status === "Active");
-        setContent(contactContent || null);
-      }
-    }).catch(() => setContent(null));
+    Promise.all([
+      api("/content").catch(() => null),
+      api("/settings").catch(() => null)
+    ]).then(([contentRes, settingsRes]) => {
+      const docs = contentRes?.docs || [];
+      const contactContent = docs.find((item) => item.type === "contact" && item.status === "Active");
+      setContent(contactContent || null);
+      if (settingsRes) setStoreSettings(settingsRes);
+    });
   }, []);
 
   const titleText = content?.title || "Connect With Licensed Pharmacists";
@@ -205,7 +209,7 @@ export function Contact() {
               <MapPin className="gold-icon" size={20} style={{ flexShrink: 0, marginTop: "2px" }} />
               <div>
                 <h4 style={{ margin: 0, fontSize: "0.9rem" }}>Location</h4>
-                <p style={{ margin: "4px 0 0 0", fontSize: "0.78rem", color: "var(--muted)" }}>485, Galle Road, Colombo 03, Sri Lanka</p>
+                <p style={{ margin: "4px 0 0 0", fontSize: "0.78rem", color: "var(--muted)" }}>{storeSettings?.address || "485, Galle Road, Colombo 03, Sri Lanka"}</p>
               </div>
             </div>
           </div>
@@ -223,7 +227,7 @@ export function Contact() {
               </div>
               <div>
                 <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "1px", color: "var(--muted)", fontWeight: 700 }}>Direct Hotline</span>
-                <h3 style={{ margin: "2px 0 0 0", fontSize: "1.15rem" }}>+94 11 222 3344</h3>
+                <h3 style={{ margin: "2px 0 0 0", fontSize: "1.15rem" }}>{storeSettings?.phone || "+94 11 222 3344"}</h3>
               </div>
             </div>
             
@@ -233,7 +237,7 @@ export function Contact() {
               </div>
               <div>
                 <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "1px", color: "var(--muted)", fontWeight: 700 }}>Opening Hours</span>
-                <h3 style={{ margin: "2px 0 0 0", fontSize: "1.05rem" }}>Mon-Sat: 8:30 AM - 8:00 PM</h3>
+                <h3 style={{ margin: "2px 0 0 0", fontSize: "1.05rem" }}>{storeSettings?.openingHours || "Mon-Sat: 8:30 AM - 8:00 PM"}</h3>
               </div>
             </div>
 
@@ -243,7 +247,7 @@ export function Contact() {
               </div>
               <div>
                 <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "1px", color: "var(--muted)", fontWeight: 700 }}>Email Support</span>
-                <h3 style={{ margin: "2px 0 0 0", fontSize: "1.05rem" }}>care@premiumpharmacy.lk</h3>
+                <h3 style={{ margin: "2px 0 0 0", fontSize: "1.05rem" }}>{storeSettings?.email || "care@premiumpharmacy.lk"}</h3>
               </div>
             </div>
           </div>
@@ -378,7 +382,7 @@ export function Contact() {
               <div>
                 <strong style={{ display: "block", fontSize: "0.9rem", color: "var(--ink)" }}>3. Temperature-Sensitive Shipments</strong>
                 <p style={{ margin: "4px 0 0 0", fontSize: "0.8rem", color: "var(--muted)", lineHeight: "1.4" }}>
-                  Insulin vials or high-end biologic serums are delivered inside verified cold-chain thermo packs. Check details upon dispatch with our transport supervisor.
+                  Insulin vials or high-end biologic serums are delivered inside verified cold-chain thermo packs. Check details upon dispatch with our transport supervisor (cold-chain delivery is currently limited to specific regions and schedules; consult support prior to dispatch).
                 </p>
               </div>
             </div>
@@ -575,7 +579,7 @@ export function NotFound() {
         <h1 style={{ fontSize: "3rem", margin: "0 0 16px 0", color: "var(--gold)" }}>404</h1>
         <h2>Page Not Found</h2>
         <p style={{ color: "var(--muted)", margin: "12px 0 32px 0" }}>The requested healthcare portal page or document could not be found.</p>
-        <a href="/" className="button primary" style={{ display: "inline-flex", minWidth: "160px", justifyContent: "center" }}>Return to Home</a>
+        <Link to="/" className="button primary" style={{ display: "inline-flex", minWidth: "160px", justifyContent: "center" }}>Return to Home</Link>
       </div>
     </section>
   );

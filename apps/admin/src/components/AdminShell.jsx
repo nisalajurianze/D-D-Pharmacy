@@ -18,6 +18,7 @@ export function AdminShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const addToastRef = useRef(addToast);
+  const audioCtxRef = useRef(null);
 
   useEffect(() => {
     addToastRef.current = addToast;
@@ -157,19 +158,24 @@ export function AdminShell() {
           
           if (isHighPriority) {
             addToastRef.current?.(message, "error"); // Use 'error' or a distinct visual style for high priority
-            // Play a synthetic beep sound
+            // Play a synthetic beep sound reusing single AudioContext
             try {
-              const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-              const oscillator = audioCtx.createOscillator();
-              const gainNode = audioCtx.createGain();
-              oscillator.connect(gainNode);
-              gainNode.connect(audioCtx.destination);
-              oscillator.type = "sine";
-              oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); // A5 note
-              gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
-              gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
-              oscillator.start(audioCtx.currentTime);
-              oscillator.stop(audioCtx.currentTime + 0.5);
+              const Ctx = window.AudioContext || window.webkitAudioContext;
+              if (Ctx) {
+                if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
+                const audioCtx = audioCtxRef.current;
+                if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.type = "sine";
+                oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.35, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+                oscillator.start(audioCtx.currentTime);
+                oscillator.stop(audioCtx.currentTime + 0.45);
+              }
             } catch (err) {
               console.warn("Failed to play audio alert", err);
             }
@@ -200,6 +206,25 @@ export function AdminShell() {
   }, []);
 
   useEffect(() => {
+    const syncUnread = () => {
+      api("/admin/notifications/unread-count")
+        .then((res) => setUnread(res?.unreadCount || 0))
+        .catch(() => {});
+    };
+    window.addEventListener("pharmacy:admin-unread-sync", syncUnread);
+    return () => window.removeEventListener("pharmacy:admin-unread-sync", syncUnread);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  useEffect(() => {
     const handler = (e) => {
       addToast?.(e.detail.message, e.detail.type);
     };
@@ -209,6 +234,7 @@ export function AdminShell() {
 
   return (
     <div className="admin-shell">
+      {open && <div className="sidebar-backdrop mobile-only" onClick={() => setOpen(false)} aria-hidden="true" />}
       <aside className={`sidebar ${open ? "is-open" : ""}`}>
         <div className="sidebar-head">
           <div className="brand"><span>+</span><strong>Pharmacy Admin</strong></div>
@@ -253,6 +279,7 @@ export function AdminShell() {
             <Search size={17} />
             <input
               placeholder="Search admin pages..."
+              aria-label="Search admin pages"
               value={commandQuery}
               onChange={(event) => {
                 setCommandQuery(event.target.value);

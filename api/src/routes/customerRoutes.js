@@ -16,7 +16,7 @@ import { ProductQuestion } from "../models/ProductQuestion.js";
 import { Review } from "../models/Review.js";
 import { Wishlist } from "../models/Wishlist.js";
 import { validate } from "../middleware/validate.js";
-import { User } from "../models/User.js";
+import { User, normalizePhoneNumber } from "../models/User.js";
 import { UploadAsset } from "../models/UploadAsset.js";
 import { vapidPublicKey } from "../config/webpush.js";
 import { Order } from "../models/Order.js";
@@ -24,7 +24,8 @@ import { Product } from "../models/Product.js";
 import { cancelMyMedicineSubscription, createMedicineSubscription, createMedicineSubscriptionSchema, listMyMedicineSubscriptions } from "../controllers/subscriptionController.js";
 import { Branch } from "../models/Branch.js";
 import { messageRateLimiter, sensitiveRateLimiter } from "../middleware/security.js";
-import { getCart, syncCart, addToCart, clearCart } from "../controllers/cartController.js";
+import { customerCartRoutes } from "./customerCartRoutes.js";
+import { customerPrivacyRoutes } from "./customerPrivacyRoutes.js";
 
 export const customerRoutes = Router();
 
@@ -157,7 +158,10 @@ customerRoutes.patch(
     const { name, phone, selectedBranch } = req.validated.body;
     const update = {};
     if (name !== undefined) update.name = name;
-    if (phone !== undefined) update.phone = phone;
+    if (phone !== undefined) {
+      update.phone = phone;
+      update.phoneNormalized = normalizePhoneNumber(phone);
+    }
     if (selectedBranch !== undefined) {
       if (selectedBranch && !(await Branch.exists({ _id: selectedBranch, status: "Active" }))) {
         throw new ApiError(400, "Selected branch is not available");
@@ -268,30 +272,41 @@ customerRoutes.delete(
 
     if (req.params.id === "all") {
       const currentToken = req.cookies?.refreshToken;
-      const currentHash = currentToken ? crypto.createHash("sha256").update(currentToken).digest("hex") : user.refreshTokenHash;
+      const currentHash = currentToken ? crypto.createHash("sha256").update(currentToken).digest("hex") : null;
 
       if (currentHash && user.activeSessions) {
         user.activeSessions = user.activeSessions.filter((sess) => sess.tokenHash === currentHash);
       } else {
         user.activeSessions = [];
       }
-      await user.save();
-      return res.json({ success: true, message: "Logged out from all other devices" });
-    }
-
-    if (user.activeSessions && user.activeSessions.length > 0) {
-      const targetIndex = user.activeSessions.findIndex((s) => s._id?.toString() === req.params.id);
-      if (targetIndex !== -1) {
-        const removed = user.activeSessions[targetIndex];
-        user.activeSessions.splice(targetIndex, 1);
-        if (removed.tokenHash && removed.tokenHash === user.refreshTokenHash) {
-          user.refreshTokenHash = undefined;
-        }
-        await user.save();
+      if (!currentHash || user.refreshTokenHash !== currentHash) {
+        user.refreshTokenHash = undefined;
       }
+      await user.save();
+      return res.json({ success: true, message: "Logged out from all other devices", data: { revokedAllOthers: true } });
     }
 
-    res.json({ success: true, message: "Session revoked" });
+    if (!user.activeSessions || user.activeSessions.length === 0) {
+      throw new ApiError(404, "Session not found");
+    }
+    const targetIndex = user.activeSessions.findIndex((s) => s._id?.toString() === req.params.id);
+    if (targetIndex === -1) {
+      throw new ApiError(404, "Session not found");
+    }
+    const removed = user.activeSessions[targetIndex];
+    user.activeSessions.splice(targetIndex, 1);
+    const currentToken = req.cookies?.refreshToken;
+    const currentHash = currentToken ? crypto.createHash("sha256").update(currentToken).digest("hex") : null;
+    if (removed.tokenHash && removed.tokenHash === user.refreshTokenHash) {
+      user.refreshTokenHash = undefined;
+    }
+    await user.save();
+    if (currentHash && removed.tokenHash === currentHash) {
+      res.clearCookie("accessToken");
+      res.clearCookie("refreshToken");
+    }
+
+    res.json({ success: true, message: "Session revoked", data: { id: req.params.id } });
   })
 );
 
@@ -394,7 +409,7 @@ customerRoutes.post("/medicine-subscriptions", messageRateLimiter, validate(crea
 customerRoutes.patch("/medicine-subscriptions/:id/cancel", cancelMyMedicineSubscription);
 
 mountOwnedResource("/product-questions", ProductQuestion, {
-  blockedFields: ["answer", "answeredBy", "answeredAt", "status"],
+  blockedFields: ["answer", "answeredBy", "answeredAt", "status", "helpfulVoters"],
   prepareCreate: prepareProductQuestionCreate
 });
 mountOwnedResource("/reviews", Review, {
@@ -459,7 +474,7 @@ customerRoutes.patch(
     if (Object.keys(safeUpdate).length === 0) throw new ApiError(400, "No review updates provided");
     safeUpdate.status = "Pending";
     const update = await Review.findOneAndUpdate(
-      { _id: req.params.id, customer: req.user._id },
+      { _id: req.params.id, customer: req.user._id, status: { $nin: ["Deleted", "Hidden"] } },
       { $set: { ...safeUpdate, updatedAt: new Date() } },
       { new: true }
     );
@@ -502,7 +517,8 @@ customerRoutes.get(
   asyncHandler(async (req, res) => {
     const review = await Review.findOne({
       _id: req.params.id,
-      customer: req.user._id
+      customer: req.user._id,
+      status: { $ne: "Deleted" }
     }).populate("product", "name slug");
     if (!review) throw new ApiError(404, "Review not found");
     res.json({ success: true, data: review });
@@ -884,8 +900,6 @@ customerRoutes.post(
   })
 );
 
-// Cart sync routes
-customerRoutes.get("/cart", getCart);
-customerRoutes.put("/cart", syncCart);
-customerRoutes.post("/cart/add", addToCart);
-customerRoutes.delete("/cart", clearCart);
+// Mount domain sub-routers (Cart & GDPR Privacy Lifecycles)
+customerRoutes.use("/cart", customerCartRoutes);
+customerRoutes.use("/", customerPrivacyRoutes);

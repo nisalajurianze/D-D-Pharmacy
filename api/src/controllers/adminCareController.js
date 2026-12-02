@@ -4,6 +4,7 @@ import { Product } from "../models/Product.js";
 import { Review } from "../models/Review.js";
 import { Supplier } from "../models/Supplier.js";
 import { User } from "../models/User.js";
+import { createNotification } from "../services/notificationService.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 
@@ -58,6 +59,19 @@ export async function stampProductQuestionAnswer(question, req) {
     question.answeredAt = undefined;
   }
   await question.save();
+  if (question.answer && question.customer) {
+    const userDoc = await User.findById(question.customer).select("email").lean();
+    await createNotification({
+      recipient: question.customer,
+      type: "question_answered",
+      title: "Product question answered",
+      message: `A pharmacist replied to your question: "${String(question.answer).slice(0, 180)}"`,
+      relatedModel: "ProductQuestion",
+      relatedId: question._id,
+      link: "/product-questions",
+      email: userDoc?.email
+    }).catch(() => {});
+  }
 }
 
 export async function refreshReviewProductRating(review) {

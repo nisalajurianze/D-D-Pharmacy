@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api.js";
 import { useToast } from "../context/ToastContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { formatCurrency } from "../lib/formatters.js";
 
 export function AddressBook() {
   const [addresses, setAddresses] = useState([]);
@@ -172,7 +173,7 @@ export function AddressBook() {
         <form className="form-card" onSubmit={handleSubmit} style={{ gap: "16px", display: "flex", flexDirection: "column", marginBottom: "32px" }}>
           <h3>{editingId ? "Edit Address" : "Add Address"}</h3>
           
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+          <div className="form-row-2">
             <div className="form-group">
               <label>Address Label (e.g. Home, Office)</label>
               <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Home" />
@@ -183,7 +184,7 @@ export function AddressBook() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+          <div className="form-row-2">
             <div className="form-group">
               <label>Phone Number *</label>
               <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. +94..." required />
@@ -194,14 +195,14 @@ export function AddressBook() {
                 <option value="">Select Delivery Area</option>
                 {areas.map((a) => (
                   <option key={a._id} value={a.name}>
-                    {a.name} (Rs. {a.fee})
+                    {a.name} ({formatCurrency(a.fee)})
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+          <div className="form-row-2">
             <div className="form-group">
               <label>Address Line 1 *</label>
               <input value={line1} onChange={(e) => setLine1(e.target.value)} placeholder="House No, Street Name" required />
@@ -212,13 +213,13 @@ export function AddressBook() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+          <div className="form-row-2">
             <div className="form-group">
               <label>City *</label>
               <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" required />
             </div>
-            <div className="form-group" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", marginTop: "24px" }}>
+            <div className="form-group" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", marginTop: "12px" }}>
                 <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
                 Set as Default Address
               </label>
@@ -263,7 +264,7 @@ export function AddressBook() {
               className="form-card"
               style={{
                 padding: "20px",
-                border: addr.isDefault ? "2px solid var(--accent)" : "1px solid var(--border)",
+                border: addr.isDefault ? "2px solid var(--accent)" : "1px solid var(--line)",
                 display: "flex",
                 flexDirection: "column",
                 gap: "8px"
@@ -276,7 +277,7 @@ export function AddressBook() {
                     <span
                       style={{
                         background: "var(--accent)",
-                        color: "var(--surface)",
+                        color: "var(--accent-ink)",
                         fontSize: "0.75rem",
                         padding: "2px 8px",
                         borderRadius: "12px",

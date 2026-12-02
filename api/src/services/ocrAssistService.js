@@ -16,24 +16,45 @@ export async function queuePrescriptionOcrAssist(prescriptionId) {
   };
   await prescription.save();
 
-  // Run OCR in background
-  runOcrBackground(prescriptionId, prescription.uploads[0].url).catch(err => {
+  // Run OCR in background for all uploaded document pages
+  const imageUrls = prescription.uploads
+    .filter((u) => u?.url && u.resourceType !== "raw" && u.format !== "pdf" && !/\.pdf($|\?)/i.test(u.url))
+    .map((u) => u.url);
+  if (!imageUrls.length) {
+    await PrescriptionRequest.findByIdAndUpdate(prescriptionId, {
+      "ocrAssist.status": "Ready for Pharmacist Review",
+      "ocrAssist.processedAt": new Date(),
+      "ocrAssist.notes": "Uploaded document is a PDF/non-image file. Manual pharmacist inspection required."
+    });
+    return PrescriptionRequest.findById(prescriptionId);
+  }
+  runOcrBackground(prescriptionId, imageUrls).catch((err) => {
     console.error("OCR Background Error:", err);
   });
 
   return prescription;
 }
 
-async function runOcrBackground(prescriptionId, imageUrl) {
+async function runOcrBackground(prescriptionId, imageUrls) {
   try {
-    const { data: { text } } = await Tesseract.recognize(imageUrl, "eng", {
-      logger: m => console.log(m)
-    });
-    
+    const urls = Array.isArray(imageUrls) ? imageUrls : [imageUrls];
+    const results = [];
+
+    for (let i = 0; i < urls.length; i++) {
+      const { data: { text } } = await Tesseract.recognize(urls[i], "eng", {
+        logger: () => {}
+      });
+      if (text?.trim()) {
+        results.push(urls.length > 1 ? `--- Page ${i + 1} ---\n${text.trim()}` : text.trim());
+      }
+    }
+
+    const combinedText = results.join("\n\n");
     await PrescriptionRequest.findByIdAndUpdate(prescriptionId, {
-      "ocrAssist.status": "Completed",
-      "ocrAssist.extractedText": text,
-      "ocrAssist.notes": "OCR completed. Please review accuracy."
+      "ocrAssist.status": "Ready for Pharmacist Review",
+      "ocrAssist.processedAt": new Date(),
+      "ocrAssist.extractedText": combinedText,
+      "ocrAssist.notes": `OCR completed for ${urls.length} document page(s). Review clinical accuracy.`
     });
   } catch (error) {
     await PrescriptionRequest.findByIdAndUpdate(prescriptionId, {

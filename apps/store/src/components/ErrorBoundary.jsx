@@ -27,33 +27,20 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <section className="page section-shell" style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "80vh", textAlign: "center" }}>
-          <div className="form-card" style={{ maxWidth: 500, padding: "40px 24px", display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <div 
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: "50%",
-                background: "rgba(239, 68, 68, 0.1)",
-                color: "#ef4444",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: 20
-              }}
-            >
+        <section className="page section-shell error-boundary">
+          <div className="form-card error-boundary__card">
+            <div className="error-boundary__icon">
               <AlertTriangle size={32} />
             </div>
-            <span className="eyebrow" style={{ color: "#ef4444" }}>Uncaught Render Error</span>
-            <h1 style={{ fontSize: "1.8rem", margin: "8px 0" }}>Something went wrong</h1>
-            <p style={{ color: "var(--muted)", marginBottom: 24, fontSize: "0.95rem", lineHeight: "1.5" }}>
+            <span className="eyebrow error-boundary__label">Uncaught Render Error</span>
+            <h1 className="error-boundary__title">Something went wrong</h1>
+            <p className="error-boundary__desc">
               Our storefront encountered an unexpected error. This has been logged, and we are working on it.
             </p>
-            <div style={{ display: "flex", gap: 12, width: "100%" }}>
+            <div className="error-boundary__actions">
               <button 
                 type="button" 
                 className="button primary" 
-                style={{ flex: 1 }} 
                 onClick={this.handleReload}
               >
                 Reload Page
@@ -61,7 +48,6 @@ export class ErrorBoundary extends React.Component {
               <button 
                 type="button" 
                 className="button ghost" 
-                style={{ flex: 1 }} 
                 onClick={this.handleGoHome}
               >
                 Go to Home

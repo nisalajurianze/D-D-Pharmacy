@@ -57,11 +57,19 @@ export const submitPaymentReceipt = asyncHandler(async (req, res) => {
     throw new ApiError(409, "This receipt upload was linked to another order. Upload a fresh receipt and try again.");
   }
 
+  const resolvedType =
+    fileType ||
+    (asset.format === "pdf" || asset.resourceType === "raw"
+      ? "application/pdf"
+      : asset.format
+        ? `image/${asset.format}`
+        : "image/jpeg");
+
   order.payment.status = "Payment Submitted";
   order.payment.receipt = {
     url: asset.url,
     publicId,
-    fileType: fileType || asset.fileType || "image/jpeg",
+    fileType: resolvedType,
     status: "Submitted"
   };
   try {
@@ -103,6 +111,84 @@ export const createOrderPaymentSession = asyncHandler(async (req, res) => {
 });
 
 export const paymentWebhook = asyncHandler(async (req, res) => {
+  // Support 1: Native PayHere IPN format (md5sig present in payload)
+  if (req.body?.md5sig) {
+    const merchantSecret = env.PAYMENT_GATEWAY_SECRET_KEY || env.PAYMENT_GATEWAY_WEBHOOK_SECRET;
+    if (!merchantSecret) {
+      throw new ApiError(503, "Payment gateway secret is not configured");
+    }
+
+    const { merchant_id, order_id, payhere_amount, payhere_currency, status_code, md5sig, payment_id, method } = req.body;
+    const hashedSecret = crypto.createHash("md5").update(merchantSecret).digest("hex").toUpperCase();
+    const formattedAmount = Number(payhere_amount || 0).toFixed(2);
+    const hashString = `${merchant_id || ""}${order_id || ""}${formattedAmount}${payhere_currency || ""}${status_code || ""}${hashedSecret}`;
+    const expectedSig = crypto.createHash("md5").update(hashString).digest("hex").toUpperCase();
+
+    if (!safeEqual(String(md5sig).toUpperCase(), expectedSig)) {
+      throw new ApiError(401, "Invalid PayHere payment signature");
+    }
+
+    const order = await Order.findOne({
+      $or: [
+        { orderNumber: order_id },
+        { "payment.gatewaySessionId": order_id }
+      ]
+    });
+    if (!order) throw new ApiError(404, "Order not found");
+    if (order.payment?.method !== "Payment Gateway") {
+      throw new ApiError(400, "Order is not configured for gateway payment");
+    }
+    if (env.PAYMENT_GATEWAY_PUBLIC_KEY && String(merchant_id || "") !== env.PAYMENT_GATEWAY_PUBLIC_KEY) {
+      throw new ApiError(400, "PayHere merchant_id mismatch");
+    }
+
+    const statusCode = String(status_code || "");
+    if (statusCode === "2") {
+      if (String(payhere_currency || "").toUpperCase() !== "LKR") {
+        throw new ApiError(400, "Unexpected payment currency");
+      }
+      if (Math.abs(Number(payhere_amount || 0) - Number(order.total || 0)) > 0.01) {
+        throw new ApiError(400, "Payment amount mismatch");
+      }
+      if (order.payment.status !== "Paid") {
+        order.payment.status = "Paid";
+        order.payment.paidAt = new Date();
+        order.payment.reference = payment_id || order.payment.reference;
+        order.verifiedInvoice.available = true;
+        order.verifiedInvoice.verifiedAt = new Date();
+        order.statusTimeline.push({
+          status: order.status,
+          note: order.status === "Cancelled"
+            ? "PayHere confirmed payment for cancelled order. Manual refund review required."
+            : `PayHere confirmed payment (Payment ID: ${payment_id || "N/A"}, Method: ${method || "Card/Gateway"})`
+        });
+      }
+    } else if (statusCode === "-1") {
+      if (order.payment.status !== "Paid") {
+        order.payment.status = "Cancelled";
+        order.statusTimeline.push({ status: order.status, note: "PayHere reported payment cancelled by user" });
+      }
+    } else if (["-2", "-3"].includes(statusCode)) {
+      if (order.payment.status !== "Paid") {
+        order.payment.status = "Failed";
+        order.statusTimeline.push({ status: order.status, note: `PayHere reported payment failure (status code ${statusCode})` });
+      }
+    }
+    await order.save();
+    if (statusCode === "2" && order.customer) {
+      await createNotification({
+        recipient: order.customer,
+        type: "payment_approved",
+        title: "Payment received",
+        message: `Online payment for order ${order.orderNumber} was confirmed.`,
+        relatedModel: "Order",
+        relatedId: order._id
+      }).catch(() => {});
+    }
+    return res.json({ success: true, data: { orderNumber: order.orderNumber, paymentStatus: order.payment.status } });
+  }
+
+  // Support 2: Generic webhook signature flow
   if (!env.PAYMENT_GATEWAY_WEBHOOK_SECRET) {
     throw new ApiError(503, "Payment webhook is not configured");
   }
@@ -115,8 +201,16 @@ export const paymentWebhook = asyncHandler(async (req, res) => {
   const status = String(req.body?.status || "").toLowerCase();
   if (!sessionId) throw new ApiError(400, "Payment session id is required");
 
-  const order = await Order.findOne({ "payment.gatewaySessionId": sessionId });
+  const order = await Order.findOne({
+    $or: [
+      { "payment.gatewaySessionId": sessionId },
+      { orderNumber: sessionId }
+    ]
+  });
   if (!order) throw new ApiError(404, "Payment session not found");
+  if (order.payment?.method !== "Payment Gateway") {
+    throw new ApiError(400, "Order is not configured for gateway payment");
+  }
 
   if (["paid", "success", "completed"].includes(status)) {
     if (order.payment.status === "Paid") {
@@ -159,6 +253,9 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   if (order.payment.receipt.status === req.validated.body.status) {
     return res.json({ success: true, data: order });
   }
+  if (!approved && order.status === "Completed" && order.payment.status === "Paid") {
+    throw new ApiError(400, "Paid completed orders cannot be rejected back to unpaid.");
+  }
   order.payment.receipt.status = approved ? "Approved" : "Rejected";
   order.payment.receipt.reviewedBy = req.user._id;
   order.payment.receipt.reviewedAt = new Date();
@@ -168,6 +265,11 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   order.payment.paidAt = approved ? new Date() : undefined;
   order.verifiedInvoice.available = approved;
   order.verifiedInvoice.verifiedAt = approved ? new Date() : undefined;
+  order.statusTimeline.push({
+    status: order.status,
+    note: `Bank transfer receipt ${approved ? "approved" : "rejected"}${req.validated.body.notes ? `: ${req.validated.body.notes}` : ""}`,
+    changedBy: req.user._id
+  });
   await order.save();
 
   if (order.customer) {

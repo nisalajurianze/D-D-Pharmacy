@@ -39,11 +39,38 @@ export function UserManagementPage() {
     });
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [csvImport, setCsvImport] = useState("");
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
 
-  useEffect(() => { loadUsers(); }, [query, roleFilter, statusFilter]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => loadUsers(), 250);
+    return () => window.clearTimeout(timer);
+  }, [query, roleFilter, statusFilter]);
+
+  async function downloadCustomersCsv() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/exports/customers`, { credentials: "include" });
+      if (!response.ok) throw new Error("Failed to export customers");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `customers-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      // handled silently or via toast if added
+    } finally {
+      setExporting(false);
+    }
+  }
   useEffect(() => {
     if (canManageAccess) loadPermissionProfiles();
   }, [canManageAccess]);
@@ -100,6 +127,10 @@ export function UserManagementPage() {
   }
 
   async function handleSaveUser() {
+    if (saving) return;
+    if (!form.name.trim()) { setFormError("Name is required."); return; }
+    if (!form.email.trim()) { setFormError("Email is required."); return; }
+    setSaving(true);
     setFormError("");
     setFormSuccess("");
     try {
@@ -119,8 +150,11 @@ export function UserManagementPage() {
       setFormSuccess("User updated successfully.");
       loadUsers();
       setSelectedUser(updatedUser);
+      setModalOpen(false);
     } catch (err) {
       setFormError(err.message || "Failed to save user.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -181,21 +215,22 @@ export function UserManagementPage() {
       <div className="resource-toolbar analytics-filter-bar">
         <div className="search-field">
           <input
+            aria-label="Search users by name, email, or phone"
             placeholder="Search by name, email, phone…"
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
         </div>
-        <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
+        <select aria-label="Filter users by role" value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
           <option value="">All roles</option>
           {ROLE_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
         </select>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+        <select aria-label="Filter users by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <button className="button ghost" onClick={() => { setQuery(""); setRoleFilter(""); setStatusFilter(""); }}>Reset</button>
-        <a className="button ghost" href={`${API_BASE_URL}/admin/exports/customers`} target="_blank" rel="noreferrer">Export customers CSV</a>
+        <button type="button" className="button ghost" onClick={downloadCustomersCsv} disabled={exporting}>{exporting ? "Exporting..." : "Export customers CSV"}</button>
       </div>
 
       <div className="form-card customer-import-card">
@@ -204,8 +239,8 @@ export function UserManagementPage() {
           <h2>Import customers from CSV</h2>
           <p>Columns: name, email, phone, status, loyaltyPoints. New customers get random temporary passwords and should use reset/verification flows.</p>
         </div>
-        <input type="file" accept=".csv,text/csv" onChange={(event) => readCsvFile(event.target.files?.[0])} />
-        <textarea value={csvImport} onChange={(event) => setCsvImport(event.target.value)} rows={4} placeholder="name,email,phone,status,loyaltyPoints" />
+        <input aria-label="Choose customer CSV file" type="file" accept=".csv,text/csv" onChange={(event) => readCsvFile(event.target.files?.[0])} />
+        <textarea aria-label="Customer CSV data" value={csvImport} onChange={(event) => setCsvImport(event.target.value)} rows={4} placeholder="name,email,phone,status,loyaltyPoints" />
         <button className="button primary" type="button" onClick={handleImportCustomers} disabled={importing || !csvImport.trim()}>
           {importing ? "Importing..." : "Import customers"}
         </button>

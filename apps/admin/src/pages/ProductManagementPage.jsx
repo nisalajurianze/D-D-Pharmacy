@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Copy, FileSpreadsheet, Percent, Plus, Search, UploadCloud } from "lucide-react";
 import { api } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 import { ProductForm } from "../components/ProductForm.jsx";
 import { TableSkeleton } from "../components/Skeleton.jsx";
 import { showToast } from "../components/ToastProvider.jsx";
@@ -23,7 +24,10 @@ export function ProductManagementPage() {
   const csvPreview = useMemo(() => parseCsvPreview(csvText), [csvText]);
 
   useEffect(() => {
-    loadProducts();
+    const timer = window.setTimeout(() => {
+      loadProducts();
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [searchQuery]);
 
   const loadProducts = async () => {
@@ -77,13 +81,21 @@ export function ProductManagementPage() {
 
   const handleDuplicateProduct = async (product) => {
     try {
+      const stamp = Date.now();
       const copy = {
         ...product,
         name: `${product.name} Copy`,
-        sku: `${product.sku || "SKU"}-COPY-${Date.now()}`,
-        slug: `${product.slug || product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-copy-${Date.now()}`,
+        sku: `${product.sku || "SKU"}-COPY-${stamp}`,
+        slug: `${product.slug || product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-copy-${stamp}`,
+        barcode: undefined,
         category: product.category?._id || product.category,
-        supplier: product.supplier?._id || product.supplier
+        supplier: product.supplier?._id || product.supplier,
+        variants: Array.isArray(product.variants)
+          ? product.variants.map(({ _id, barcode, sku, ...rest }, idx) => ({
+              ...rest,
+              sku: `${sku || "VAR"}-COPY-${stamp}-${idx + 1}`
+            }))
+          : []
       };
       delete copy._id;
       delete copy.__v;
@@ -185,6 +197,7 @@ export function ProductManagementPage() {
             value={searchQuery}
             onChange={handleSearchChange}
             placeholder="Search products by name, brand, SKU..."
+            aria-label="Search products by name, brand, or SKU"
           />
         </div>
         <button 
@@ -210,7 +223,7 @@ export function ProductManagementPage() {
             </label>
             <span>{csvFileName || "Paste CSV text or choose a file"}</span>
           </div>
-          <textarea value={csvText} onChange={(event) => setCsvText(event.target.value)} spellCheck="false" />
+          <textarea aria-label="Product CSV data" value={csvText} onChange={(event) => setCsvText(event.target.value)} spellCheck="false" />
           {csvPreview.rows.length > 0 && (
             <div className="csv-preview">
               <strong>Preview: {csvPreview.rows.length} row{csvPreview.rows.length === 1 ? "" : "s"} ready</strong>
@@ -323,11 +336,11 @@ export function ProductManagementPage() {
                     <td data-label="Price">
                       {product.compareAtPrice ? (
                         <>
-                          <span className="price-current">Rs. {product.price}</span>
-                          <span className="price-original">Rs. {product.compareAtPrice}</span>
+                          <span className="price-current">{formatCurrency(product.price)}</span>
+                          <span className="price-original">{formatCurrency(product.compareAtPrice)}</span>
                         </>
                       ) : (
-                        <span>Rs. {product.price}</span>
+                        <span>{formatCurrency(product.price)}</span>
                       )}
                       {product.discountBadge && (
                         <span className="discount-badge">{product.discountBadge}</span>

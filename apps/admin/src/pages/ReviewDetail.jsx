@@ -7,7 +7,9 @@ export const ReviewDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [review, setReview] = useState(null);
+  const [draftText, setDraftText] = useState("");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
   useEffect(() => { loadReview(); }, [id]);
@@ -17,6 +19,7 @@ export const ReviewDetail = () => {
       setStatusMessage("");
       const data = await api(`/admin/reviews/${id}`);
       setReview(data);
+      setDraftText(data?.text || "");
     } catch (err) {
       setReview(null);
       setStatusMessage(err.message || "Unable to load review.");
@@ -24,6 +27,9 @@ export const ReviewDetail = () => {
   }
 
   async function changeStatus(newStatus) {
+    if (saving) return;
+    if (newStatus === "Deleted" && !window.confirm("Delete this review? It will no longer appear to customers.")) return;
+    setSaving(true);
     try {
       setStatusMessage("");
       const data = await api(`/admin/reviews/${id}`, {
@@ -31,22 +37,27 @@ export const ReviewDetail = () => {
         body: JSON.stringify({ status: newStatus })
       });
       setReview(data);
+      setDraftText(data?.text || "");
     } catch (err) {
       setStatusMessage(err.message || "Unable to update review status.");
-    }
+    } finally { setSaving(false); }
   }
 
-  async function updateRatingText(newText) {
+  async function updateRatingText() {
+    if (saving) return;
+    setSaving(true);
     try {
       setStatusMessage("");
       const data = await api(`/admin/reviews/${id}`, {
         method: "PATCH",
-        body: JSON.stringify({ text: newText })
+        body: JSON.stringify({ text: draftText })
       });
       setReview(data);
+      setDraftText(data?.text || "");
+      setStatusMessage("Review text updated.");
     } catch (err) {
       setStatusMessage(err.message || "Unable to update review text.");
-    }
+    } finally { setSaving(false); }
   }
 
   async function updateProductRating(newRating) {
@@ -172,7 +183,13 @@ export const ReviewDetail = () => {
           </div>
 
           <h3 className="divider-label">Edit Text</h3>
-          <label className="wide">Review text<textarea value={review.text || ""} onChange={(e) => updateRatingText(e.target.value)} placeholder="Review text" rows={5} /></label>
+          <label className="wide">
+            Review text
+            <textarea value={draftText} onChange={(e) => setDraftText(e.target.value)} placeholder="Review text" rows={5} />
+          </label>
+          <button type="button" className="button primary small" style={{ marginTop: 8 }} onClick={updateRatingText} disabled={saving}>
+            {saving ? "Saving…" : "Save review text"}
+          </button>
         </div>
       </div>
     </section>

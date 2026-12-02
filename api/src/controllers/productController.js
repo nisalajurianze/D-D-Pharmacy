@@ -18,6 +18,7 @@ import { BranchInventory } from "../models/BranchInventory.js";
 import { Branch } from "../models/Branch.js";
 import { lockBranchAllocationProduct } from "../utils/branchAllocationLock.js";
 import { withProductionTransaction } from "../utils/mongoTransaction.js";
+import { createNotification } from "../services/notificationService.js";
 
 export function filterSensitiveFields(product, isAdmin) {
   if (isAdmin) return product;
@@ -203,7 +204,7 @@ export const searchSuggestions = asyncHandler(async (req, res) => {
   const [products, categories] = await Promise.all([
     Product.find({ isVisible: true, ...buildTextSearch(query, ["name", "brand", "tags", "keywords"], true) })
       .limit(8)
-      .select("name slug images price stockStatus category")
+      .select("name slug images price stockStatus category isPrescriptionRequired")
       .populate("category", "name slug"),
     Category.find({ status: "Active", ...buildTextSearch(query, ["name", "description", "section"], true) })
       .limit(5)
@@ -339,6 +340,32 @@ async function adjustStockData(req) {
     admin: req.user?._id,
     linkedOrder: orderId
   });
+
+  if (previousStock <= 0 && newStock > 0) {
+    const pendingRequests = await AvailabilityRequest.find({ product: product._id, status: "Pending" })
+      .populate("customer", "email")
+      .limit(50);
+    if (pendingRequests.length) {
+      await AvailabilityRequest.updateMany(
+        { _id: { $in: pendingRequests.map((r) => r._id) } },
+        { $set: { status: "Notified", notifiedAt: new Date() } }
+      );
+      await Promise.all(
+        pendingRequests.map((reqDoc) =>
+          createNotification({
+            recipient: reqDoc.customer?._id || reqDoc.customer,
+            type: "product_restocked",
+            title: `${product.name} is back in stock`,
+            message: `${product.name} is now available to order in our pharmacy store.`,
+            relatedModel: "Product",
+            relatedId: product._id,
+            link: `/product/${product.slug || product._id}`,
+            email: reqDoc.customer?.email
+          }).catch(() => {})
+        )
+      );
+    }
+  }
 
   return { product, movement };
 }
@@ -513,24 +540,30 @@ export const bulkPriceUpdate = asyncHandler(async (req, res) => {
   }
   if (brand) filters.brand = new RegExp(`^${escapeRegex(String(brand).slice(0, 160))}$`, "i");
 
-  const products = await Product.find(filters).select("price compareAtPrice");
+  const products = await Product.find(filters).select("price compareAtPrice variants");
   for (const product of products) {
     const nextPrice = mode === "fixed"
       ? amount
       : Math.max(0, Math.round(product.price + (product.price * amount / 100)));
-    product.compareAtPrice = product.compareAtPrice || product.price;
+    product.compareAtPrice = nextPrice < (product.compareAtPrice || product.price)
+      ? (product.compareAtPrice || product.price)
+      : undefined;
     product.price = nextPrice;
     // eslint-disable-next-line no-await-in-loop
     await product.save();
   }
-  invalidateProductCaches();
+  await invalidateProductCaches();
   res.json({ success: true, data: { updatedCount: products.length } });
 });
 
 function invalidateProductCaches() {
-  cache.invalidatePattern("/products");
-  cache.invalidatePattern("/home");
-  cache.invalidatePattern("/dashboard");
+  return Promise.all([
+    cache.invalidatePattern("/products"),
+    cache.invalidatePattern("/home"),
+    cache.invalidatePattern("/dashboard"),
+    cache.invalidatePattern("/analytics"),
+    cache.invalidatePattern("/search")
+  ]);
 }
 
 function finiteNumber(value, label) {

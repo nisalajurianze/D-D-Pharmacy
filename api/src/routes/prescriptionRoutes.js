@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { createPrescription, listPrescriptions, prescriptionSchema, queueOcrAssist, updateOcrAssist, updateOcrAssistSchema, updatePrescription, updatePrescriptionSchema } from "../controllers/prescriptionController.js";
+import { z } from "zod";
+import { createPrescription, getPrescription, listPrescriptions, prescriptionSchema, queueOcrAssist, updateOcrAssist, updateOcrAssistSchema, updatePrescription, updatePrescriptionSchema } from "../controllers/prescriptionController.js";
 import { PERMISSIONS } from "../constants/permissions.js";
 import { authenticate, optionalAuthenticate } from "../middleware/auth.js";
 import { requireAdmin, requirePermission } from "../middleware/authorize.js";
@@ -8,15 +9,23 @@ import { validate } from "../middleware/validate.js";
 import { prescriptionRateLimiter } from "../middleware/security.js";
 import { verifyTurnstile } from "../middleware/turnstile.js";
 
+const idParamSchema = z.object({
+  params: z.object({
+    id: z.string().trim().regex(/^[a-f0-9]{24}$/i, "Invalid prescription identifier")
+  })
+});
+
 export const prescriptionRoutes = Router();
 
 prescriptionRoutes.get("/", authenticate, listPrescriptions);
-prescriptionRoutes.post("/", prescriptionRateLimiter, verifyTurnstile, optionalAuthenticate, validate(prescriptionSchema), createPrescription);
+prescriptionRoutes.get("/:id", authenticate, validate(idParamSchema), getPrescription);
+prescriptionRoutes.post("/", verifyTurnstile, optionalAuthenticate, validate(prescriptionSchema), prescriptionRateLimiter, createPrescription);
 prescriptionRoutes.patch(
   "/:id",
   authenticate,
   requireAdmin,
   requirePermission(PERMISSIONS.REVIEW_PRESCRIPTIONS),
+  validate(idParamSchema),
   validate(updatePrescriptionSchema),
   auditAction("review_prescription", "PrescriptionRequest"),
   updatePrescription
@@ -26,6 +35,7 @@ prescriptionRoutes.post(
   authenticate,
   requireAdmin,
   requirePermission(PERMISSIONS.REVIEW_PRESCRIPTIONS),
+  validate(idParamSchema),
   auditAction("queue_prescription_ocr_assist", "PrescriptionRequest"),
   queueOcrAssist
 );
@@ -34,6 +44,7 @@ prescriptionRoutes.patch(
   authenticate,
   requireAdmin,
   requirePermission(PERMISSIONS.REVIEW_PRESCRIPTIONS),
+  validate(idParamSchema),
   validate(updateOcrAssistSchema),
   auditAction("review_prescription_ocr_assist", "PrescriptionRequest"),
   updateOcrAssist

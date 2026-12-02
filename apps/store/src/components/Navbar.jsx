@@ -7,6 +7,7 @@ import { SearchBox } from "./SearchBox.jsx";
 import PharmacyIcon from "./PharmacyIcon.jsx";
 import { Minus, Plus as PlusIcon, Upload, X } from "lucide-react";
 import { api } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 
 const links = [
   ["Home", "/"],
@@ -33,14 +34,16 @@ export function Navbar() {
   const [settings, setSettings] = useState(null);
   const [announcement, setAnnouncement] = useState(null);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
-  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
-  const { items, updateQuantity, removeItem, getItemSubtotal } = useCart();
+  const { items, updateQuantity, removeItem, getItemSubtotal, cartDrawerOpen, setCartDrawerOpen } = useCart();
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const count = useMemo(() => items.reduce((sum, item) => sum + item.quantity, 0), [items]);
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + getItemSubtotal(item), 0), [items, getItemSubtotal]);
+  const freeDeliveryAbove = settings?.delivery?.freeDeliveryAbove || 0;
+  const freeDeliveryGap = freeDeliveryAbove > 0 ? Math.max(0, freeDeliveryAbove - subtotal) : 0;
+  const freeDeliveryProgress = freeDeliveryAbove > 0 ? Math.min(100, Math.round((subtotal / freeDeliveryAbove) * 100)) : 100;
   const isHome = location.pathname === "/";
   const isAuthRoute = ["/login", "/forgot-password", "/reset-password"].some((path) => location.pathname.startsWith(path));
   const showNavUpload = true; // Always enabled for smooth desktop docking animation
@@ -149,12 +152,12 @@ export function Navbar() {
   return (
     <>
       <header className={`site-header ${(scrolled || !isHome) ? "scrolled-past-hero" : "at-top"} has-nav-upload ${isHome ? "is-home-route" : "is-inner-route"}`}>
-        <div className="notice-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '38px', padding: '6px clamp(14px, 4vw, 24px)', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ flex: '1 1 240px', textAlign: 'left', minWidth: 0, lineHeight: 1.35 }}>
+        <div className="notice-bar">
+          <div className="notice-bar__text">
             {noticeText}
           </div>
           {socials.length > 0 && (
-            <div className="topbar-socials" style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'nowrap' }}>
+            <div className="topbar-socials">
               {socials.map(([label, href, icon]) => (
                 <a 
                   key={label} 
@@ -162,9 +165,6 @@ export function Navbar() {
                   target="_blank" 
                   rel="noopener noreferrer" 
                   title={label}
-                  style={{ display: 'flex', alignItems: 'center', color: '#f3f7ff', opacity: 0.8, transition: 'opacity 180ms ease, color 180ms ease' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.color = 'var(--accent)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.8'; e.currentTarget.style.color = '#f3f7ff'; }}
                 >
                   {icon}
                 </a>
@@ -215,7 +215,7 @@ export function Navbar() {
             </button>
             
             {isAuthenticated ? (
-              <Link className="user-pill" to="/profile" style={{display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none', color: 'inherit', padding: '0 14px', height: 44, position: 'relative'}}>
+              <Link className="user-pill" to="/profile">
                 <PharmacyIcon name="profile" size={16} />
                 <span className="desktop-only">{user?.name?.split(" ")[0] || "Profile"}</span>
                 {unreadNotifications > 0 && <span className="badge-count">{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}
@@ -289,6 +289,21 @@ export function Navbar() {
             </div>
           ) : (
             <>
+              {freeDeliveryAbove > 0 && (
+                <div className="mini-cart-shipping-bar">
+                  <div className="shipping-bar-text">
+                    {freeDeliveryGap === 0 ? (
+                      <span>🎉 You have unlocked <strong>FREE Delivery</strong>!</span>
+                    ) : (
+                      <span>Add <strong>{formatCurrency(freeDeliveryGap)}</strong> more for <strong>FREE Delivery</strong></span>
+                    )}
+                    <span>{freeDeliveryProgress}%</span>
+                  </div>
+                  <div className="shipping-progress-track">
+                    <div className="shipping-progress-fill" style={{ width: `${freeDeliveryProgress}%` }} />
+                  </div>
+                </div>
+              )}
               <div className="mini-cart-items">
                 {items.map((item) => (
                   <article className="mini-cart-item" key={`${item._id}:${item.selectedVariant?._id || "base"}`}>
@@ -302,7 +317,7 @@ export function Navbar() {
                     <div>
                       <strong>{item.name}</strong>
                       {item.selectedVariant?.label && <span>{item.selectedVariant.label}</span>}
-                      <span>Rs. {Number(item.price || 0).toLocaleString()}</span>
+                      <span>{formatCurrency(item.price)}</span>
                       <div className="mini-qty-control" aria-label={`Quantity for ${item.name}`}>
                         <button type="button" onClick={() => updateQuantity(`${item._id}:${item.selectedVariant?._id || "base"}`, item.quantity - 1)} disabled={item.quantity <= 1}>
                           <Minus size={13} />
@@ -320,7 +335,7 @@ export function Navbar() {
                 ))}
               </div>
               <div className="mini-cart-footer">
-                <span>Subtotal <b>Rs. {subtotal.toLocaleString()}</b></span>
+                <span>Subtotal <b>{formatCurrency(subtotal)}</b></span>
                 <Link className="button primary full" to="/checkout">Checkout</Link>
                 <Link className="button ghost full" to="/cart">Open Full Cart</Link>
               </div>

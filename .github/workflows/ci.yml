@@ -39,3 +39,8 @@ jobs:
       - name: Build Admin App
         run: npm run build --workspace @pharmacy/admin
 
+      - name: Install Playwright Chromium
+        run: node node_modules/playwright/cli.js install --with-deps chromium
+
+      - name: Run Browser Smoke Tests
+        run: npm run test:e2e

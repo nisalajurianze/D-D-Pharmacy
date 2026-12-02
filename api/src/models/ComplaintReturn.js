@@ -14,6 +14,9 @@ const complaintReturnSchema = new mongoose.Schema(
       fileType: { type: String, trim: true, maxlength: 120 }
     },
     status: { type: String, enum: complaintStatuses, default: "Submitted" },
+    adminReply: { type: String, trim: true, maxlength: 3000 },
+    repliedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    repliedAt: Date,
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     internalNotes: {
       type: [

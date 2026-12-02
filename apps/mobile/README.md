@@ -1,5 +1,9 @@
 # Premium Pharmacy Expo App
 
+> [!WARNING]
+> **Status: Experimental / Draft Proto**
+> This mobile application is a standalone prototype outside the main workspaces. It has no verified CI build or automated unit/device tests. It is labeled as **Experimental** and must be reviewed before any production distribution.
+
 Native customer app for the pharmacy store. It reuses the Express API and preserves pharmacist-review safety rules.
 
 Included flows:
@@ -15,9 +19,10 @@ Included flows:
 ## Start
 
 ```powershell
+Set-Location apps/mobile
 npm install
 $env:EXPO_PUBLIC_API_URL="http://YOUR-LAN-IP:5001/api"
-npm run start --workspace @pharmacy/mobile
+npm run start
 ```
 
 Use a LAN-accessible API URL on a physical device. Add FCM credentials before enabling native push notifications.

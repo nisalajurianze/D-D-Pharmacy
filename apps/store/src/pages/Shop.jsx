@@ -296,16 +296,16 @@ export function Shop() {
             </div>
 
             <div className="filter-group">
-              <label>Category</label>
-              <select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
+              <label htmlFor="shop-category">Category</label>
+              <select id="shop-category" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
                 <option value="">All categories</option>
                 {categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}
               </select>
             </div>
 
             <div className="filter-group">
-              <label>Brand</label>
-              <select value={filters.brand} onChange={(e) => setFilters({ ...filters, brand: e.target.value })}>
+              <label htmlFor="shop-brand">Brand</label>
+              <select id="shop-brand" value={filters.brand} onChange={(e) => setFilters({ ...filters, brand: e.target.value })}>
                 <option value="">All brands</option>
                 {filterMeta.brands?.map((brand) => <option key={brand} value={brand}>{brand}</option>)}
               </select>
@@ -313,8 +313,8 @@ export function Shop() {
 
             {filterMeta.tags?.length > 0 && (
               <div className="filter-group">
-                <label>Tag / Need</label>
-                <select value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })}>
+                <label htmlFor="shop-tag">Tag / Need</label>
+                <select id="shop-tag" value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })}>
                   <option value="">All tags</option>
                   {filterMeta.tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
                 </select>
@@ -326,42 +326,62 @@ export function Shop() {
                 <label>Price range</label>
                 <div className="price-input-row">
                   <input
+                    aria-label="Minimum price"
                     type="number"
                     min={priceMin}
                     max={priceMax}
                     value={filters.minPrice}
-                    onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const currentMax = Number(filters.maxPrice || priceMax);
+                      const nextMin = val !== "" && Number(val) > currentMax ? String(currentMax) : val;
+                      setFilters({ ...filters, minPrice: nextMin });
+                    }}
                     placeholder={`Min ${priceMin}`}
                   />
                   <input
+                    aria-label="Maximum price"
                     type="number"
                     min={priceMin}
                     max={priceMax}
                     value={filters.maxPrice}
-                    onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const currentMin = Number(filters.minPrice || priceMin);
+                      const nextMax = val !== "" && Number(val) < currentMin ? String(currentMin) : val;
+                      setFilters({ ...filters, maxPrice: nextMax });
+                    }}
                     placeholder={`Max ${priceMax}`}
                   />
                 </div>
                 <input
+                  aria-label="Minimum price slider"
                   type="range"
                   min={priceMin}
                   max={priceMax}
-                  value={filters.minPrice || priceMin}
-                  onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
+                  value={Math.min(Number(filters.minPrice || priceMin), Number(filters.maxPrice || priceMax))}
+                  onChange={(e) => {
+                    const currentMax = Number(filters.maxPrice || priceMax);
+                    setFilters({ ...filters, minPrice: String(Math.min(Number(e.target.value), currentMax)) });
+                  }}
                 />
                 <input
+                  aria-label="Maximum price slider"
                   type="range"
                   min={priceMin}
                   max={priceMax}
-                  value={filters.maxPrice || priceMax}
-                  onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
+                  value={Math.max(Number(filters.maxPrice || priceMax), Number(filters.minPrice || priceMin))}
+                  onChange={(e) => {
+                    const currentMin = Number(filters.minPrice || priceMin);
+                    setFilters({ ...filters, maxPrice: String(Math.max(Number(e.target.value), currentMin)) });
+                  }}
                 />
               </div>
             )}
 
             <div className="filter-group">
-              <label>Availability</label>
-              <select value={filters.availability} onChange={(e) => setFilters({ ...filters, availability: e.target.value })}>
+              <label htmlFor="shop-availability">Availability</label>
+              <select id="shop-availability" value={filters.availability} onChange={(e) => setFilters({ ...filters, availability: e.target.value })}>
                 <option value="">Any</option>
                 <option>Available</option>
                 <option>Low Stock</option>
@@ -381,8 +401,8 @@ export function Shop() {
             </div>
 
             <div className="filter-group">
-              <label>Sort</label>
-              <select value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}>
+              <label htmlFor="shop-sort">Sort</label>
+              <select id="shop-sort" value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}>
                 <option value="newest">Newest</option>
                 <option value="price_asc">Price low to high</option>
                 <option value="price_desc">Price high to low</option>
@@ -412,7 +432,16 @@ export function Shop() {
             </div>
           </div>
           <div className="chips-row">
-            {activeChips.map(([key, value]) => <button key={key} className="chip" onClick={() => setFilters({ ...filters, [key]: key === "offers" || key === "inStockOnly" ? false : "" })}>{key}: {String(value)}</button>)}
+            {activeChips.map(([key, value]) => {
+              const displayValue = key === "category"
+                ? (categories.find((c) => c._id === value || c.slug === value)?.name || value)
+                : String(value);
+              return (
+                <button key={key} className="chip" onClick={() => setFilters({ ...filters, [key]: key === "offers" || key === "inStockOnly" ? false : "" })}>
+                  {key}: {displayValue}
+                </button>
+              );
+            })}
           </div>
           <div className={`product-grid ${filters.view === "list" ? "list-view" : ""}`}>
             {loading && page === 1 ? <ProductSkeletons count={6} /> : products.map((product) => <ProductCard key={product._id} product={product} />)}

@@ -20,6 +20,7 @@ export function SupplierManagementPage() {
     newNote: "",
   });
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [tableError, setTableError] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const modalTitle = (() => {
@@ -69,7 +70,10 @@ export function SupplierManagementPage() {
   }
 
   async function handleSave() {
+    if (saving) return;
     if (!form.name.trim()) { setFormError("Supplier name is required."); return; }
+    setSaving(true);
+    setFormError("");
     try {
       if (mode === "create") {
         await api("/admin/suppliers", { method: "POST", body: JSON.stringify(form) });
@@ -84,6 +88,8 @@ export function SupplierManagementPage() {
     } catch (err) {
       setFormError(err.message || "Save failed.");
       addToast?.(err.message || "Save failed.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -126,7 +132,7 @@ export function SupplierManagementPage() {
             <p>Contact details, internal notes, and linked product references.</p>
           </div>
           <div className="resource-toolbar">
-            <div className="search-field"><input placeholder="Search suppliers…" value={query} onChange={e => setQuery(e.target.value)} /></div>
+            <div className="search-field"><input aria-label="Search suppliers" placeholder="Search suppliers…" value={query} onChange={e => setQuery(e.target.value)} /></div>
             <button className="button primary" onClick={openCreate}><Plus size={16} /> Add supplier</button>
           </div>
 

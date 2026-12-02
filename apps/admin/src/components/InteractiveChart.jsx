@@ -1,22 +1,23 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useId } from "react";
 
-export function InteractiveChart({ data = [], height = 250, prefix = "", suffix = "" }) {
+export function InteractiveChart({ data = [], height = 250, prefix = "", suffix = "", ariaLabel = "Performance trend chart" }) {
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
   const containerRef = useRef(null);
+  const gradientId = useId().replace(/:/g, "");
 
   if (!data || data.length === 0) {
     return (
-      <div style={{ height, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>
+      <div className="interactive-chart-empty" style={{ height }}>
         No data available
       </div>
     );
   }
 
-  const values = data.map((d) => d.value ?? d.revenue ?? d.orders ?? d.count ?? 0);
+  const values = data.map((d) => Number(d.value ?? d.revenue ?? d.orders ?? d.sold ?? d.count ?? 0) || 0);
   const maxVal = Math.max(...values, 1);
   const minVal = Math.min(...values, 0);
-  const range = maxVal - minVal;
+  const range = Math.max(maxVal - minVal, 1);
 
   const width = 600;
   const paddingX = 45;
@@ -25,10 +26,10 @@ export function InteractiveChart({ data = [], height = 250, prefix = "", suffix 
   const chartWidth = width - paddingX * 2;
 
   const points = data.map((d, i) => {
-    const val = d.value ?? d.revenue ?? d.orders ?? d.count ?? 0;
+    const val = Number(d.value ?? d.revenue ?? d.orders ?? d.sold ?? d.count ?? 0) || 0;
     const x = paddingX + (i / Math.max(data.length - 1, 1)) * chartWidth;
     const y = paddingY + chartHeight - ((val - minVal) / range) * chartHeight;
-    return { x, y, val, label: d.label ?? d._id ?? `Day ${i + 1}` };
+    return { x, y, val, label: d.label ?? d.name ?? d._id ?? `Point ${i + 1}` };
   });
 
   const polylinePoints = points.map((p) => `${p.x},${p.y}`).join(" ");
@@ -37,13 +38,24 @@ export function InteractiveChart({ data = [], height = 250, prefix = "", suffix 
     ? `${paddingX},${paddingY + chartHeight} ${polylinePoints} ${paddingX + chartWidth},${paddingY + chartHeight}`
     : "";
 
-  const handleMouseMove = (e) => {
+  const setActivePoint = (idx) => {
+    if (!containerRef.current || !points[idx]) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const pt = points[idx];
+    const rawX = (pt.x / width) * rect.width;
+    const clampedX = Math.max(64, Math.min(rect.width - 64, rawX));
+    const rawY = (pt.y / height) * rect.height - 45;
+    const clampedY = Math.max(8, rawY);
+    setHoveredIndex(idx);
+    setTooltipPos({ x: clampedX, y: clampedY });
+  };
+
+  const findClosestByClientX = (clientX) => {
     if (!containerRef.current || points.length === 0) return;
     const rect = containerRef.current.getBoundingClientRect();
+    if (!rect.width) return;
     const xRatio = width / rect.width;
-    const mouseX = (e.clientX - rect.left) * xRatio;
-
-    // Find closest point
+    const mouseX = (clientX - rect.left) * xRatio;
     let closestIdx = 0;
     let minDiff = Infinity;
     points.forEach((p, idx) => {
@@ -53,12 +65,24 @@ export function InteractiveChart({ data = [], height = 250, prefix = "", suffix 
         closestIdx = idx;
       }
     });
+    setActivePoint(closestIdx);
+  };
 
-    setHoveredIndex(closestIdx);
-    const pt = points[closestIdx];
-    const tooltipX = (pt.x / width) * rect.width;
-    const tooltipY = (pt.y / height) * rect.height - 45;
-    setTooltipPos({ x: tooltipX, y: tooltipY });
+  const handleMouseMove = (e) => findClosestByClientX(e.clientX);
+  const handleTouchStart = (e) => {
+    if (e.touches?.[0]) findClosestByClientX(e.touches[0].clientX);
+  };
+  const handleKeyDown = (e) => {
+    if (points.length === 0) return;
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setActivePoint(hoveredIndex === null ? 0 : Math.min(points.length - 1, hoveredIndex + 1));
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setActivePoint(hoveredIndex === null ? points.length - 1 : Math.max(0, hoveredIndex - 1));
+    } else if (e.key === "Escape") {
+      setHoveredIndex(null);
+    }
   };
 
   const handleMouseLeave = () => {
@@ -66,16 +90,22 @@ export function InteractiveChart({ data = [], height = 250, prefix = "", suffix 
   };
 
   return (
-    <div 
-      className="interactive-chart-container" 
+    <div
+      className="interactive-chart-container"
       ref={containerRef}
+      tabIndex={0}
+      role="img"
+      aria-label={ariaLabel}
       onMouseMove={handleMouseMove}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchStart}
+      onKeyDown={handleKeyDown}
       onMouseLeave={handleMouseLeave}
-      style={{ position: "relative", width: "100%" }}
+      onBlur={handleMouseLeave}
     >
       <svg viewBox={`0 0 ${width} ${height}`} className="interactive-chart-svg">
         <defs>
-          <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.25" />
             <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.0" />
           </linearGradient>
@@ -96,7 +126,7 @@ export function InteractiveChart({ data = [], height = 250, prefix = "", suffix 
         })}
 
         {/* Gradient fill */}
-        {fillPoints && <polygon points={fillPoints} fill="url(#chartGradient)" />}
+        {fillPoints && <polygon points={fillPoints} fill={`url(#${gradientId})`} />}
 
         {/* Line */}
         {polylinePoints && (
@@ -120,7 +150,6 @@ export function InteractiveChart({ data = [], height = 250, prefix = "", suffix 
             fill={i === hoveredIndex ? "var(--bg-1)" : "var(--accent)"}
             stroke="var(--accent)"
             strokeWidth={i === hoveredIndex ? 3 : 1}
-            style={{ transition: "r 150ms var(--ease)" }}
           />
         ))}
 
@@ -143,26 +172,14 @@ export function InteractiveChart({ data = [], height = 250, prefix = "", suffix 
         <div
           className="chart-tooltip"
           style={{
-            position: "absolute",
             left: `${tooltipPos.x}px`,
-            top: `${tooltipPos.y}px`,
-            transform: "translateX(-50%)",
-            background: "var(--bg-1)",
-            border: "1px solid var(--accent)",
-            padding: "6px 12px",
-            borderRadius: "6px",
-            boxShadow: "var(--shadow-md)",
-            pointerEvents: "none",
-            zIndex: 10,
-            whiteSpace: "nowrap",
-            textAlign: "center",
-            fontSize: "0.78rem"
+            top: `${tooltipPos.y}px`
           }}
         >
-          <div style={{ color: "var(--muted)", fontWeight: 500, fontSize: "0.7rem", marginBottom: "2px" }}>
+          <div className="chart-tooltip__label">
             {points[hoveredIndex].label}
           </div>
-          <div style={{ color: "var(--text-1)", fontWeight: 700 }}>
+          <div className="chart-tooltip__val">
             {prefix}{Number(points[hoveredIndex].val).toLocaleString()}{suffix}
           </div>
         </div>

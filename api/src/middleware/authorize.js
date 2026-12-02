@@ -19,8 +19,10 @@ export const requirePermission = (...permissions) => (req, _res, next) => {
   return next();
 };
 
+const ADMIN_ROLES = new Set(["Super Admin", "Admin", "Pharmacist / Staff"]);
+
 export const requireAdmin = (req, _res, next) => {
-  if (!req.user || req.user.role === "Customer") {
+  if (!req.user || !ADMIN_ROLES.has(req.user.role)) {
     return next(new ApiError(403, "Admin access required"));
   }
   return next();

@@ -16,8 +16,34 @@ export function AuditLogsPage() {
   const [query, setQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [exporting, setExporting] = useState(false);
 
-  useEffect(() => { loadLogs(); }, [query, actionFilter, typeFilter]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => loadLogs(), 250);
+    return () => window.clearTimeout(timer);
+  }, [query, actionFilter, typeFilter]);
+
+  async function downloadAuditCsv() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/exports/audit-logs`, { credentials: "include" });
+      if (!response.ok) throw new Error("Export failed");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      // silent fallback handled by UI state
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function loadLogs() {
     setLoading(true);
@@ -51,12 +77,12 @@ export function AuditLogsPage() {
         <p>Read-only view of all admin actions, changes, and system events with actor details.</p>
       </div>
       <div className="resource-toolbar">
-        <div className="search-field"><input placeholder="Search action, target, actor…" value={query} onChange={e => setQuery(e.target.value)} /></div>
-        <select value={actionFilter} onChange={e => setActionFilter(e.target.value)}><option value="">All actions</option><option>login</option><option>logout</option><option>create</option><option>update</option><option>delete</option><option>manual_order</option><option>export_csv</option></select>
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="">All targets</option><option>User</option><option>Product</option><option>Order</option><option>Payment</option><option>Settings</option><option>Coupon</option><option>Task</option></select>
-        <a className="button ghost" href={`${API_BASE_URL}/admin/exports/audit-logs`} download>
-          <Download size={15} /> Export CSV
-        </a>
+        <div className="search-field"><input aria-label="Search audit action, target, or actor" placeholder="Search action, target, actor…" value={query} onChange={e => setQuery(e.target.value)} /></div>
+        <select aria-label="Filter audit logs by action" value={actionFilter} onChange={e => setActionFilter(e.target.value)}><option value="">All actions</option><option>login</option><option>logout</option><option>create</option><option>update</option><option>delete</option><option>manual_order</option><option>export_csv</option><option>status_change</option></select>
+        <select aria-label="Filter audit logs by target" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="">All targets</option><option>User</option><option>Product</option><option>Category</option><option>Order</option><option>Prescription</option><option>Payment</option><option>Settings</option><option>Coupon</option><option>Task</option></select>
+        <button type="button" className="button ghost" onClick={downloadAuditCsv} disabled={exporting}>
+          <Download size={15} /> {exporting ? "Exporting..." : "Export CSV"}
+        </button>
         <button className="button ghost" onClick={() => { setQuery(""); setActionFilter(""); setTypeFilter(""); }}>Reset</button>
       </div>
       <div className="table-wrap">

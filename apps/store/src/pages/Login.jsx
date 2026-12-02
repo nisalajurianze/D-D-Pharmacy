@@ -17,6 +17,7 @@ export function Login() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [loginMethod, setLoginMethod] = useState("password");
+  const googleSignInEnabled = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
   const [phoneOtpStep, setPhoneOtpStep] = useState("request");
   const [phoneOtpPhone, setPhoneOtpPhone] = useState("");
   const [phoneOtpCode, setPhoneOtpCode] = useState("");
@@ -357,10 +358,12 @@ export function Login() {
           </form>
         )}
 
-        <div className="auth-social-after">
-          <div className="divider"><span>or</span></div>
-          <GoogleSignIn onCredential={googleLogin} />
-        </div>
+        {googleSignInEnabled && (
+          <div className="auth-social-after">
+            <div className="divider"><span>or</span></div>
+            <GoogleSignIn onCredential={googleLogin} />
+          </div>
+        )}
 
         <div className="auth-footer">
           <button className="auth-mode-toggle" type="button" onClick={handleModeToggle}>

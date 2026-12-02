@@ -15,6 +15,9 @@ import { MedicineSubscription } from "../src/models/MedicineSubscription.js";
 import { AdvertisingPost } from "../src/models/AdvertisingPost.js";
 import { ContentBlock } from "../src/models/ContentBlock.js";
 import { Notification } from "../src/models/Notification.js";
+import { Order } from "../src/models/Order.js";
+import { PrescriptionRequest } from "../src/models/PrescriptionRequest.js";
+import { ComplaintReturn } from "../src/models/ComplaintReturn.js";
 import { Supplier } from "../src/models/Supplier.js";
 import { User } from "../src/models/User.js";
 import { getPagination } from "../src/utils/pagination.js";
@@ -29,6 +32,7 @@ import { restoreBackupSchema } from "../src/controllers/backupController.js";
 import { createMemoryStore, createRedisStore } from "../src/config/cache.js";
 import { env } from "../src/config/env.js";
 import { assertFcmConfigured, sendFcmNotification } from "../src/services/fcmService.js";
+import { createPaymentGatewaySession } from "../src/services/paymentGatewayService.js";
 
 describe("Workflow regressions", () => {
   it("synchronizes parent product stock from sellable variants", async () => {
@@ -108,6 +112,42 @@ describe("Workflow regressions", () => {
     assert.throws(() => assertFcmConfigured(), /FCM native push is not configured/);
     assert.strictEqual(restoreBackupSchema.parse({ body: { confirmation: "RESTORE" } }).body.confirmation, "RESTORE");
     assert.throws(() => restoreBackupSchema.parse({ body: { confirmation: "restore" } }), { name: "ZodError" });
+  });
+
+  it("uses the mounted public route for payment provider callbacks", async () => {
+    const previous = {
+      publicKey: env.PAYMENT_GATEWAY_PUBLIC_KEY,
+      secretKey: env.PAYMENT_GATEWAY_SECRET_KEY,
+      apiPublicUrl: env.API_PUBLIC_URL,
+      storeClientUrl: env.STORE_CLIENT_URL
+    };
+
+    try {
+      env.PAYMENT_GATEWAY_PUBLIC_KEY = "merchant-test";
+      env.PAYMENT_GATEWAY_SECRET_KEY = "merchant-secret";
+      env.API_PUBLIC_URL = "https://api.pharmacy.test/";
+      env.STORE_CLIENT_URL = "https://pharmacy.test/";
+
+      const session = await createPaymentGatewaySession({
+        order: {
+          _id: "order-id",
+          orderNumber: "ORD-1001",
+          total: 1250,
+          items: [{ name: "Vitamin C" }],
+          customerSnapshot: { name: "Test Customer", email: "customer@example.com", phone: "0771234567" },
+          delivery: { address: "1 Pharmacy Road", city: "Colombo" }
+        },
+        customer: null
+      });
+
+      assert.strictEqual(session.payHereParams.notify_url, "https://api.pharmacy.test/api/webhooks/payment");
+      assert.strictEqual(session.payHereParams.return_url, "https://pharmacy.test/orders/order-id");
+    } finally {
+      env.PAYMENT_GATEWAY_PUBLIC_KEY = previous.publicKey;
+      env.PAYMENT_GATEWAY_SECRET_KEY = previous.secretKey;
+      env.API_PUBLIC_URL = previous.apiPublicUrl;
+      env.STORE_CLIENT_URL = previous.storeClientUrl;
+    }
   });
 
   it("maps courier dispatch and live-tracking provider snapshots without exposing credentials", async () => {
@@ -451,6 +491,63 @@ describe("Workflow regressions", () => {
     assert.throws(() => createChatSchema.parse({
       body: { message: "Hello", isAdmin: true }
     }), { name: "ZodError" });
+  });
+
+  it("accepts prescriptionRequest linkage in checkout and guest checkout schemas", () => {
+    const rxId = new mongoose.Types.ObjectId().toString();
+    const prodId = new mongoose.Types.ObjectId().toString();
+    const authParsed = checkoutSchema.parse({
+      body: {
+        items: [{ product: prodId, quantity: 1 }],
+        fulfillmentMethod: "Store Pickup",
+        paymentMethod: "Store Pickup",
+        prescriptionRequest: rxId
+      }
+    });
+    assert.strictEqual(authParsed.body.prescriptionRequest, rxId);
+
+    const guestParsed = guestCheckoutSchema.parse({
+      body: {
+        customerName: "Guest User",
+        customerEmail: "guest@example.com",
+        customerPhone: "0771234567",
+        items: [{ product: prodId, quantity: 1 }],
+        fulfillmentMethod: "Store Pickup",
+        paymentMethod: "Store Pickup",
+        prescriptionRequest: rxId
+      }
+    });
+    assert.strictEqual(guestParsed.body.prescriptionRequest, rxId);
+  });
+
+  it("validates updated model schemas for OCR status, payment reference, and complaint adminReply", async () => {
+    const rx = new PrescriptionRequest({
+      customerName: "Patient",
+      phone: "0771234567",
+      ocrAssist: { status: "Ready for Pharmacist Review", processedAt: new Date() }
+    });
+    await rx.validate();
+
+    const order = new Order({
+      orderNumber: "ORD-SCHEMA-1",
+      customerSnapshot: { name: "Patient", email: "p@example.com", phone: "0771234567" },
+      fulfillmentMethod: "Store Pickup",
+      payment: { method: "Payment Gateway", status: "Paid", reference: "320025999" },
+      items: [{ product: new mongoose.Types.ObjectId(), name: "Med", price: 100, quantity: 1 }],
+      subtotal: 100,
+      total: 100
+    });
+    await order.validate();
+    assert.strictEqual(order.payment.reference, "320025999");
+
+    const complaint = new ComplaintReturn({
+      order: new mongoose.Types.ObjectId(),
+      type: "Complaint",
+      reason: "Delayed",
+      adminReply: "Refund approved"
+    });
+    await complaint.validate();
+    assert.strictEqual(complaint.adminReply, "Refund approved");
   });
 });
 

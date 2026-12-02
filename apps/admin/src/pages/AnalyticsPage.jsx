@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { api } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 import { Modal } from "../components/ModalDrawer.jsx";
 import { InteractiveChart } from "../components/InteractiveChart.jsx";
 
@@ -27,14 +28,14 @@ function StatusChipClass(status) {
 
 function MiniBarChart({ data, max, title }) {
   if (!data || !data.length) return <p style={{ color:"var(--muted)" }}>No data</p>;
-  const maximum = max || Math.max(...data.map(d => d.value || d.revenue || d.orders || 0)) || 1;
+  const maximum = max || Math.max(...data.map(d => d.value ?? d.revenue ?? d.orders ?? d.sold ?? d.count ?? 0)) || 1;
   return (
     <div className="chart-wrap">
       <div className="chart-header"><span>{title}</span></div>
       <div className="bar-chart">
         {data.map((d, i) => {
-          const val = d.value || d.revenue || d.orders || d.count || 0;
-          const label = d.label || d._id || `Item ${i+1}`;
+          const val = d.value ?? d.revenue ?? d.orders ?? d.sold ?? d.count ?? 0;
+          const label = d.label || d.name || d._id || `Item ${i+1}`;
           const isNegative = val < 0;
           const pct = Math.min(Math.abs(val) / maximum * 100, 100);
           return (
@@ -64,7 +65,7 @@ function StatCard({ label, value, sub, accent }) {
 
 function SparkLine({ data }) {
   if (!data || !data.length) return null;
-  const vals = data.map(d => d.value || d.revenue || d.orders || d.count || 0);
+  const vals = data.map(d => d.value ?? d.revenue ?? d.orders ?? d.sold ?? d.count ?? 0);
   const max = Math.max(...vals) || 1;
   const min = Math.min(...vals);
   const range = max - min || 1;
@@ -82,14 +83,18 @@ function SparkLine({ data }) {
   );
 }
 
-export function AnalyticsPage() {
-  const [tab, setTab] = useState("sales");
+export function AnalyticsPage({ initialTab = "sales" }) {
+  const [tab, setTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({});
   const [dateRange, setDateRange] = useState({ from: "", to: "" });
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [compareRange, setCompareRange] = useState({ from: "", to: "" });
   const [comparisonData, setComparisonData] = useState(null);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   const controller = {
     sales: "Sales",
@@ -102,7 +107,7 @@ export function AnalyticsPage() {
 
   useEffect(() => {
     loadData();
-  }, [tab, dateRange]);
+  }, [tab, dateRange, compareEnabled, compareRange]);
 
   async function loadData() {
     setLoading(true);
@@ -144,11 +149,11 @@ export function AnalyticsPage() {
       <div className="analytics-filter-bar">
         <div className="search-field">
           <span>From</span>
-          <input type="date" value={dateRange.from} onChange={e => setDateRange(r => ({ ...r, from: e.target.value }))} />
+          <input aria-label="Analytics start date" type="date" value={dateRange.from} onChange={e => setDateRange(r => ({ ...r, from: e.target.value }))} />
         </div>
         <div className="search-field">
           <span>To</span>
-          <input type="date" value={dateRange.to} onChange={e => setDateRange(r => ({ ...r, to: e.target.value }))} />
+          <input aria-label="Analytics end date" type="date" value={dateRange.to} onChange={e => setDateRange(r => ({ ...r, to: e.target.value }))} />
         </div>
         <button className="button primary" onClick={loadData}>Apply filter</button>
         <button className="button ghost" onClick={() => setDateRange({ from: "", to: "" })}>Clear</button>
@@ -164,11 +169,11 @@ export function AnalyticsPage() {
         </label>
         <div className="search-field">
           <span>Compare from</span>
-          <input type="date" value={compareRange.from} onChange={e => setCompareRange(r => ({ ...r, from: e.target.value }))} disabled={!compareEnabled} />
+          <input aria-label="Comparison start date" type="date" value={compareRange.from} onChange={e => setCompareRange(r => ({ ...r, from: e.target.value }))} disabled={!compareEnabled} />
         </div>
         <div className="search-field">
           <span>Compare to</span>
-          <input type="date" value={compareRange.to} onChange={e => setCompareRange(r => ({ ...r, to: e.target.value }))} disabled={!compareEnabled} />
+          <input aria-label="Comparison end date" type="date" value={compareRange.to} onChange={e => setCompareRange(r => ({ ...r, to: e.target.value }))} disabled={!compareEnabled} />
         </div>
       </div>
 
@@ -226,7 +231,7 @@ function comparisonMetric(tab, current, comparison) {
       label: "Revenue comparison",
       current: Number(current?.totals?.revenue || 0),
       previous: Number(comparison?.totals?.revenue || 0),
-      format: (value) => `Rs. ${Number(value || 0).toLocaleString()}`
+      format: (value) => `${formatCurrency(Number(value || 0))}`
     };
   }
   if (tab === "customers") {
@@ -250,7 +255,7 @@ function comparisonMetric(tab, current, comparison) {
       label: "Coupon revenue comparison",
       current: Number(current?.totals?.revenue || 0),
       previous: Number(comparison?.totals?.revenue || 0),
-      format: (value) => `Rs. ${Number(value || 0).toLocaleString()}`
+      format: (value) => `${formatCurrency(Number(value || 0))}`
     };
   }
   const currentOrders = Array.isArray(current?.statusCounts) ? current.statusCounts.reduce((sum, row) => sum + Number(row.count || 0), 0) : 0;
@@ -305,7 +310,7 @@ function InventoryTab({ data }) {
   return (
     <div className="detail-read-panel">
       <div className="analytics-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-        <StatCard label="Inventory value" value={`Rs. ${Number(summary.value || 0).toLocaleString()}`} />
+        <StatCard label="Inventory value" value={`${formatCurrency(Number(summary.value || 0))}`} />
         <StatCard label="Units on hand" value={Number(summary.units || 0).toLocaleString()} />
         <StatCard label="Low stock" value={summary.lowStock || 0} accent="var(--warn)" />
         <StatCard label="Out of stock" value={summary.outOfStock || 0} accent="var(--danger)" />
@@ -400,8 +405,8 @@ function CouponAnalyticsTab({ data }) {
     <div className="detail-read-panel">
       <div className="analytics-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
         <StatCard label="Coupon orders" value={totals.orders || 0} />
-        <StatCard label="Coupon revenue" value={`Rs. ${Number(totals.revenue || 0).toLocaleString()}`} accent="var(--green)" />
-        <StatCard label="Discount given" value={`Rs. ${Number(totals.discount || 0).toLocaleString()}`} accent="var(--accent)" />
+        <StatCard label="Coupon revenue" value={`${formatCurrency(Number(totals.revenue || 0))}`} accent="var(--green)" />
+        <StatCard label="Discount given" value={`${formatCurrency(Number(totals.discount || 0))}`} accent="var(--accent)" />
         <StatCard label="Coupons configured" value={coupons.length} />
       </div>
       <div className="analytics-row">
@@ -441,9 +446,9 @@ function SalesTab({ data }) {
   return (
     <div className="detail-read-panel">
       <div className="analytics-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-        <StatCard label="Total orders" value={total} sub={`Avg order: Rs. ${Number(avgOrder).toLocaleString(undefined, { maximumFractionDigits: 0 })}`} />
+        <StatCard label="Total orders" value={total} sub={`Avg order: ${formatCurrency(Number(avgOrder))}`} />
         <StatCard label="Confirmed orders" value={confirmed} sub={`${statusCounts.length} status types`} />
-        <StatCard label="Avg order value" value={`Rs. ${Number(avgOrder).toLocaleString(undefined, { maximumFractionDigits: 0 })}`} sub="Filtered period" />
+        <StatCard label="Avg order value" value={`${formatCurrency(Number(avgOrder))}`} sub="Filtered period" />
         <StatCard label="Status types" value={statusCounts.length} sub="Non-null statuses" />
       </div>
 
@@ -489,10 +494,10 @@ function RevenueTab({ data }) {
   return (
     <div className="detail-read-panel">
       <div className="analytics-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-        <StatCard label="Total revenue" value={`Rs. ${Number(totals.revenue || 0).toLocaleString()}`} sub={`${totals.orders || 0} orders`} accent="var(--green)" />
-        <StatCard label="Average order" value={`Rs. ${Number(totals.orders ? totals.revenue / totals.orders : 0).toLocaleString(undefined,{maximumFractionDigits:0})}`} sub="Paid orders only" />
+        <StatCard label="Total revenue" value={`${formatCurrency(Number(totals.revenue || 0))}`} sub={`${totals.orders || 0} orders`} accent="var(--green)" />
+        <StatCard label="Average order" value={`${formatCurrency(Number(totals.orders ? totals.revenue / totals.orders : 0))}`} sub="Paid orders only" />
         <StatCard label="Top category" value={byCategory[0]?._id || "—"} sub={`${byCategory.length} categories`} />
-        <StatCard label="Top product" value={byProduct[0]?.name || "—"} sub={`Rs. ${Number(byProduct[0]?.revenue || 0).toLocaleString()}`} accent="var(--accent)" />
+        <StatCard label="Top product" value={byProduct[0]?.name || "—"} sub={`${formatCurrency(Number(byProduct[0]?.revenue || 0))}`} accent="var(--accent)" />
       </div>
 
       <div className="detail-card">
@@ -541,7 +546,7 @@ function CustomersTab({ data }) {
               <div key={i} className="analytics-list-row customer-row">
                 <span className="customer-rank">#{i+1}</span>
                 <strong>{c.customer?.name || "Unknown"}</strong>
-                <span className="customer-spend">Rs. {Number(c.spent || 0).toLocaleString()}</span>
+                <span className="customer-spend">{formatCurrency(Number(c.spent || 0))}</span>
                 <span className="status-chip small">{c.orders} orders</span>
               </div>
             ))}

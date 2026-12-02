@@ -40,8 +40,8 @@ async function seed() {
   ]);
 
   const [admin, pharmacist, customer] = await User.create([
-    { name: "Demo Super Admin", email: "admin@pharmacy.test", phone: "+94770000001", password: "Admin@12345", role: "Super Admin", referralCode: "ADMINDEMO" },
-    { name: "Demo Pharmacist", email: "pharmacist@pharmacy.test", phone: "+94770000002", password: "Staff@12345", role: "Pharmacist / Staff" },
+    { name: "Demo Super Admin", email: "admin@pharmacy.test", phone: "+94770000001", password: "Admin@12345", role: "Super Admin", referralCode: "ADMINDEMO", emailVerifiedAt: new Date() },
+    { name: "Demo Pharmacist", email: "pharmacist@pharmacy.test", phone: "+94770000002", password: "Staff@12345", role: "Pharmacist / Staff", emailVerifiedAt: new Date() },
     {
       name: "Demo Customer",
       email: "customer@pharmacy.test",
@@ -49,6 +49,7 @@ async function seed() {
       password: "Customer@12345",
       role: "Customer",
       referralCode: "CUSTOMERDEMO",
+      emailVerifiedAt: new Date(),
       addresses: [
         {
           label: "Home",

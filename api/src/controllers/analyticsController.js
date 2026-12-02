@@ -124,12 +124,18 @@ export const salesAnalytics = asyncHandler(async (req, res) => {
 
 export const customerAnalytics = asyncHandler(async (req, res) => {
   const match = dateMatch(req.query, "createdAt");
-  const [totalCustomers, newCustomers, customersWithOrders, prescriptionCustomers, topCustomers, growth] = await Promise.all([
+  const [totalCustomers, newCustomers, customersWithOrders, repeatCustomers, prescriptionCustomers, topCustomers, growth] = await Promise.all([
     User.countDocuments({ role: "Customer" }),
     User.countDocuments({ role: "Customer", ...match }),
     Order.aggregate([
       { $match: { customer: { $ne: null }, ...match } },
       { $group: { _id: "$customer" } },
+      { $count: "count" }
+    ]),
+    Order.aggregate([
+      { $match: { status: { $ne: "Cancelled" }, customer: { $ne: null }, ...match } },
+      { $group: { _id: "$customer", count: { $sum: 1 } } },
+      { $match: { count: { $gte: 2 } } },
       { $count: "count" }
     ]),
     PrescriptionRequest.aggregate([
@@ -158,7 +164,7 @@ export const customerAnalytics = asyncHandler(async (req, res) => {
     data: {
       totalCustomers,
       newCustomers,
-      returningCustomers: Math.max((customersWithOrders[0]?.count || 0) - newCustomers, 0),
+      returningCustomers: repeatCustomers[0]?.count || 0,
       customersWithOrders: customersWithOrders[0]?.count || 0,
       customersWithPrescriptionUploads: prescriptionCustomers[0]?.count || 0,
       topCustomers,
@@ -406,7 +412,8 @@ function dateMatch(query, field = "createdAt") {
       match[field].$gte = from;
     }
     if (query.to) {
-      const to = new Date(query.to);
+      const toRaw = String(query.to).trim();
+      const to = /^\d{4}-\d{2}-\d{2}$/.test(toRaw) ? new Date(`${toRaw}T23:59:59.999Z`) : new Date(toRaw);
       if (Number.isNaN(to.getTime())) throw new ApiError(400, "Invalid to date");
       match[field].$lte = to;
     }

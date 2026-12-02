@@ -201,7 +201,7 @@ export const register = asyncHandler(async (req, res) => {
 
 export const login = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: req.body.email.toLowerCase() })
-    .select("+password +loginAttempts +loginLockedUntil +twoFactorSecretEncrypted +twoFactorRecoveryCodeHashes")
+    .select("+password +loginAttempts +loginLockedUntil +twoFactorSecretEncrypted +twoFactorRecoveryCodeHashes +activeSessions")
     .populate(permissionProfilePopulate);
   if (user?.loginLockedUntil && user.loginLockedUntil > new Date()) {
     throw new ApiError(429, "Account temporarily locked after repeated sign-in failures. Try again later.");
@@ -293,7 +293,7 @@ export const verifyPhoneLoginOtp = asyncHandler(async (req, res) => {
 
   const user = await findSingleActiveCustomerByPhone(
     normalizedPhone,
-    "+phoneLoginOtpHash +phoneLoginOtpExpiresAt +phoneLoginOtpAttempts +loginAttempts +loginLockedUntil +twoFactorSecretEncrypted +twoFactorRecoveryCodeHashes +refreshTokenHash"
+    "+phoneLoginOtpHash +phoneLoginOtpExpiresAt +phoneLoginOtpAttempts +loginAttempts +loginLockedUntil +twoFactorSecretEncrypted +twoFactorRecoveryCodeHashes +refreshTokenHash +activeSessions"
   );
   if (!user) throw new ApiError(401, "Invalid or expired phone login code");
   if (user.loginLockedUntil && user.loginLockedUntil > new Date()) {
@@ -305,7 +305,11 @@ export const verifyPhoneLoginOtp = asyncHandler(async (req, res) => {
     throw new ApiError(401, "Invalid or expired phone login code");
   }
 
-  if (user.phoneLoginOtpHash !== hashPhoneOtp(normalizedPhone, req.body.code)) {
+  const submittedOtpHash = hashPhoneOtp(normalizedPhone, req.body.code);
+  const storedBuf = Buffer.from(String(user.phoneLoginOtpHash));
+  const submittedBuf = Buffer.from(submittedOtpHash);
+  const otpValid = storedBuf.length === submittedBuf.length && crypto.timingSafeEqual(storedBuf, submittedBuf);
+  if (!otpValid) {
     user.phoneLoginOtpAttempts = (user.phoneLoginOtpAttempts || 0) + 1;
     if (user.phoneLoginOtpAttempts >= 5) clearPhoneOtp(user);
     await recordFailedLogin(user);
@@ -360,7 +364,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
 
   let user = await User.findOne({
     $or: [{ email: payload.email.toLowerCase() }, { "authProviders.googleId": payload.sub }]
-  }).select("+password").populate(permissionProfilePopulate);
+  }).select("+password +loginAttempts +loginLockedUntil +activeSessions").populate(permissionProfilePopulate);
 
   if (!user) {
     user = await User.create({
@@ -369,6 +373,7 @@ export const googleLogin = asyncHandler(async (req, res) => {
       password: crypto.randomBytes(32).toString("hex"),
       role: "Customer",
       emailVerifiedAt: new Date(),
+      lastLoginAt: new Date(),
       avatar: payload.picture ? { url: payload.picture } : undefined,
       authProviders: {
         googleId: payload.sub,
@@ -376,13 +381,19 @@ export const googleLogin = asyncHandler(async (req, res) => {
       }
     });
   } else {
+    if (user.loginLockedUntil && user.loginLockedUntil > new Date()) {
+      throw new ApiError(429, "Account temporarily locked after repeated sign-in failures. Try again later.");
+    }
     if (user.status !== "Active") throw new ApiError(403, "Account is not active");
     user.authProviders = {
-      ...(user.authProviders || {}),
-      googleId: payload.sub
+      googleId: payload.sub,
+      passwordEnabled: user.authProviders?.passwordEnabled ?? true
     };
     if (!user.emailVerifiedAt) user.emailVerifiedAt = new Date();
     if (payload.picture && !user.avatar?.url) user.avatar = { url: payload.picture };
+    user.lastLoginAt = new Date();
+    user.loginAttempts = 0;
+    user.loginLockedUntil = undefined;
     await user.save();
   }
 
@@ -427,21 +438,23 @@ export const session = asyncHandler(async (req, res) => {
     return res.json({ success: true, data: null });
   }
 
-  const user = await User.findById(payload.sub).select("+refreshTokenHash +passwordChangedAt").populate(permissionProfilePopulate);
+  const user = await User.findById(payload.sub).select("+refreshTokenHash +passwordChangedAt +activeSessions").populate(permissionProfilePopulate);
   if (!user || user.status !== "Active") {
     clearAuthCookies(res);
     return res.json({ success: true, data: null });
   }
 
   const hash = crypto.createHash("sha256").update(refreshToken).digest("hex");
-  if (user.refreshTokenHash !== hash) {
+  const hasSessionMatch = Array.isArray(user.activeSessions) && user.activeSessions.some((s) => s.tokenHash === hash);
+  if (user.refreshTokenHash !== hash && !hasSessionMatch) {
     user.refreshTokenHash = undefined;
     await user.save();
     clearAuthCookies(res);
     return res.json({ success: true, data: null });
   }
-  if (user.passwordChangedAt && user.passwordChangedAt > new Date((payload.iat || 0) * 1000)) {
+  if (user.passwordChangedAt && Math.floor(user.passwordChangedAt.getTime() / 1000) > Number(payload.iat || 0)) {
     user.refreshTokenHash = undefined;
+    user.activeSessions = [];
     await user.save();
     clearAuthCookies(res);
     return res.json({ success: true, data: null });
@@ -450,6 +463,7 @@ export const session = asyncHandler(async (req, res) => {
   const newAccessToken = signAccessToken(user);
   const newRefreshToken = signRefreshToken(user);
 
+  user.activeSessions = (user.activeSessions || []).filter((s) => s.tokenHash !== hash);
   attachNewSession(req, user, newRefreshToken);
   await user.save();
 
@@ -463,6 +477,13 @@ export const logout = asyncHandler(async (req, res) => {
     try {
       const payload = verifyRefreshToken(refreshToken);
       const refreshTokenHash = crypto.createHash("sha256").update(refreshToken).digest("hex");
+      await User.updateOne(
+        { _id: payload.sub },
+        {
+          $pull: { activeSessions: { tokenHash: refreshTokenHash } },
+          ...(req.cookies?.refreshToken ? {} : {})
+        }
+      );
       await User.updateOne(
         { _id: payload.sub, refreshTokenHash },
         { $unset: { refreshTokenHash: 1 } }
@@ -554,7 +575,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
     email: email.toLowerCase(),
     passwordResetTokenHash: tokenHash,
     passwordResetExpiresAt: { $gt: new Date() }
-  }).select("+passwordResetTokenHash +passwordResetExpiresAt").populate(permissionProfilePopulate);
+  }).select("+passwordResetTokenHash +passwordResetExpiresAt +activeSessions").populate(permissionProfilePopulate);
   
   if (!user) throw new ApiError(400, "Invalid or expired reset token");
   
@@ -789,21 +810,24 @@ export const refresh = asyncHandler(async (req, res) => {
     throw new ApiError(401, "Invalid or expired refresh token");
   }
 
-  const user = await User.findById(payload.sub).select("+refreshTokenHash +passwordChangedAt").populate(permissionProfilePopulate);
+  const user = await User.findById(payload.sub).select("+refreshTokenHash +passwordChangedAt +activeSessions").populate(permissionProfilePopulate);
   if (!user || user.status !== "Active") {
     throw new ApiError(401, "Account is suspended or invalid");
   }
 
   const hash = crypto.createHash("sha256").update(refreshToken).digest("hex");
-  if (user.refreshTokenHash !== hash) {
+  const hasSessionMatch = Array.isArray(user.activeSessions) && user.activeSessions.some((s) => s.tokenHash === hash);
+  if (user.refreshTokenHash !== hash && !hasSessionMatch) {
     // Invalidate session on potential reuse
     user.refreshTokenHash = undefined;
+    user.activeSessions = [];
     await user.save();
     clearAuthCookies(res);
     throw new ApiError(401, "Session expired due to token reuse detection");
   }
-  if (user.passwordChangedAt && user.passwordChangedAt > new Date((payload.iat || 0) * 1000)) {
+  if (user.passwordChangedAt && Math.floor(user.passwordChangedAt.getTime() / 1000) > Number(payload.iat || 0)) {
     user.refreshTokenHash = undefined;
+    user.activeSessions = [];
     await user.save();
     clearAuthCookies(res);
     throw new ApiError(401, "Session expired because the password was changed");
@@ -812,6 +836,7 @@ export const refresh = asyncHandler(async (req, res) => {
   const newAccessToken = signAccessToken(user);
   const newRefreshToken = signRefreshToken(user);
 
+  user.activeSessions = (user.activeSessions || []).filter((s) => s.tokenHash !== hash);
   attachNewSession(req, user, newRefreshToken);
   await user.save();
 

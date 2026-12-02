@@ -15,24 +15,34 @@ export function PaymentSettings() {
       instructions: ""
     }
   });
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api("/settings").then((data) => {
-      if (data?.branch?.paymentMethods) {
-        setSettings({
-          bankTransferEnabled: data.branch.paymentMethods.bankTransferEnabled,
-          paymentGatewayEnabled: data.branch.paymentMethods.paymentGatewayEnabled,
-          storePickupPaymentEnabled: data.branch.paymentMethods.storePickupPaymentEnabled,
-          bankDetails: data.branch.paymentMethods.bankDetails || settings.bankDetails
-        });
+    setLoading(true);
+    api("/admin/settings/branch").then((data) => {
+      const pm = data?.paymentMethods;
+      if (pm) {
+        setSettings((prev) => ({
+          bankTransferEnabled: pm.bankTransferEnabled ?? prev.bankTransferEnabled,
+          paymentGatewayEnabled: pm.paymentGatewayEnabled ?? prev.paymentGatewayEnabled,
+          storePickupPaymentEnabled: pm.storePickupPaymentEnabled ?? prev.storePickupPaymentEnabled,
+          bankDetails: pm.bankDetails || prev.bankDetails
+        }));
       }
-    }).catch(() => {});
+    }).catch((err) => {
+      setError(err.message || "Unable to load payment settings.");
+    }).finally(() => setLoading(false));
   }, []);
 
   async function save() {
+    if (saving) return;
+    if (settings.bankTransferEnabled && (!settings.bankDetails?.bankName?.trim() || !settings.bankDetails?.accountNumber?.trim())) {
+      setError("Enter both Bank Name and Account Number when Bank Transfer is enabled.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -82,8 +92,8 @@ export function PaymentSettings() {
             <label>Instructions<textarea value={settings.bankDetails.instructions || ""} onChange={(e) => setSettings({ ...settings, bankDetails: { ...settings.bankDetails, instructions: e.target.value } })} placeholder="Add reference number, transfer within 24 hours..." /></label>
           </fieldset>
         )}
-        <button className="button primary" onClick={save} disabled={saving}>
-          {saving ? "Saving..." : saved ? <><Shield size={17} /> Saved!</> : <><Save size={17} /> Save Settings</>}
+        <button className="button primary" onClick={save} disabled={loading || saving}>
+          {loading ? "Loading..." : saving ? "Saving..." : saved ? <><Shield size={17} /> Saved!</> : <><Save size={17} /> Save Settings</>}
         </button>
         {error && <div className="form-error">{error}</div>}
       </div>

@@ -8,6 +8,7 @@ export const ComplaintDetail = () => {
   const navigate = useNavigate();
   const [complaint, setComplaint] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -19,6 +20,7 @@ export const ComplaintDetail = () => {
       setStatusMessage("");
       const data = await api(`/admin/complaints/${id}`);
       setComplaint(normalizeComplaintForDisplay(data));
+      setMessage(data?.adminReply || "");
     } catch (err) {
       setComplaint(null);
       setStatusMessage(err.message || "Unable to load complaint.");
@@ -26,50 +28,53 @@ export const ComplaintDetail = () => {
   }
 
   async function updateStatus(newStatus) {
+    if (saving) return;
+    setSaving(true);
     try {
       const data = await api(`/admin/complaints/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ status: newStatus })
       });
-      setComplaint(data);
+      setComplaint(normalizeComplaintForDisplay(data));
       setStatusMessage("");
     } catch (err) {
       setStatusMessage(err.message || "Unable to update complaint status.");
-    }
+    } finally { setSaving(false); }
   }
 
   async function addInternalNote() {
-    if (!note.trim()) return;
+    if (saving || !note.trim()) return;
+    setSaving(true);
     try {
       const data = await api(`/admin/complaints/${id}/internal-notes`, {
         method: "POST",
         body: JSON.stringify({ note: note.trim() })
       });
-      setComplaint(data);
+      setComplaint(normalizeComplaintForDisplay(data));
       setNote("");
       setStatusMessage("Internal note added.");
     } catch (err) {
       setStatusMessage(err.message || "Unable to add internal note.");
-    }
+    } finally { setSaving(false); }
   }
 
   async function updateMessage() {
-    if (!message.trim()) return;
+    if (saving || !message.trim()) return;
+    setSaving(true);
     try {
       const data = await api(`/admin/complaints/${id}`, {
         method: "PATCH",
-        body: JSON.stringify({ message: message.trim() })
+        body: JSON.stringify({ adminReply: message.trim() })
       });
-      setComplaint(data);
-      setMessage("");
-      setStatusMessage("Customer-facing message updated.");
+      setComplaint(normalizeComplaintForDisplay(data));
+      setStatusMessage("Customer-facing reply saved.");
     } catch (err) {
-      setStatusMessage(err.message || "Unable to update message.");
-    }
+      setStatusMessage(err.message || "Unable to save reply.");
+    } finally { setSaving(false); }
   }
 
   function tone(status) {
-    const m = { Submitted: "", Approving: "warn", Reviewing: "warn", Resolved: "", "Need More Info": "warn", Rejected: "" };
+    const m = { Submitted: "", Approved: "", Reviewing: "warn", Reopened: "warn", Resolved: "", "Need More Info": "warn", Rejected: "" };
     return m[status] || "";
   }
 
@@ -136,21 +141,21 @@ export const ComplaintDetail = () => {
         <div className="detail-edit-panel">
           <h3>Status</h3>
           <div className="status-actions">
-            {["Submitted", "Reviewing", "Need More Info", "Approved", "Rejected", "Resolved"].map((s) => (
-              <button key={s} className={`button ghost small ${complaint.status === s ? "active-status" : ""}`} onClick={() => updateStatus(s)}>{s}</button>
+            {["Submitted", "Reviewing", "Need More Info", "Approved", "Rejected", "Resolved", "Reopened"].map((s) => (
+              <button key={s} className={`button ghost small ${complaint.status === s ? "active-status" : ""}`} disabled={saving} onClick={() => updateStatus(s)}>{s}</button>
             ))}
           </div>
 
-          <h3 className="divider-label">Message Update</h3>
-          {complaint.message && (
-            <p className="description-block" style={{ marginBottom: 8, whiteSpace: "pre-line" }}><strong>Current:</strong><br />{complaint.message}</p>
+          <h3 className="divider-label">Customer Reply</h3>
+          {complaint.adminReply && (
+            <p className="description-block" style={{ marginBottom: 8, whiteSpace: "pre-line" }}><strong>Current reply:</strong><br />{complaint.adminReply}</p>
           )}
-          <label className="wide">Update message<textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Add or update the complaint message" rows={3} /></label>
-          <button className="button primary full" disabled={!message.trim()} onClick={updateMessage}><RefreshCw size={15} /> Update Message</button>
+          <label className="wide">Official reply<textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Write the customer-visible response" rows={3} /></label>
+          <button className="button primary full" disabled={saving || !message.trim()} onClick={updateMessage}><RefreshCw size={15} /> {saving ? "Saving…" : "Save Reply"}</button>
 
           <h3 className="divider-label">Internal Note</h3>
           <label className="wide">Add note<textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Admin-only internal note — not visible to customer" rows={3} /></label>
-          <button className="button full" disabled={!note.trim()} onClick={addInternalNote}><Check size={15} /> Add Note</button>
+          <button className="button full" disabled={saving || !note.trim()} onClick={addInternalNote}><Check size={15} /> Add Note</button>
         </div>
       </div>
     </section>

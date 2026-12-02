@@ -85,7 +85,9 @@ const envSchema = z.object({
   FCM_CLIENT_EMAIL: z.string().optional().default(""),
   FCM_PRIVATE_KEY: z.string().optional().default(""),
   TURNSTILE_SITE_KEY: z.string().optional().default(""),
-  TURNSTILE_SECRET_KEY: z.string().optional().default("")
+  TURNSTILE_SECRET_KEY: z.string().optional().default(""),
+  CLAMD_HOST: z.string().optional().default("127.0.0.1"),
+  CLAMD_PORT: z.coerce.number().optional().default(3310)
 }).superRefine((value, ctx) => {
   if (value.NODE_ENV === "production") {
     if (!value.JWT_REFRESH_SECRET || value.JWT_REFRESH_SECRET.length < 64) {
@@ -125,6 +127,9 @@ const envSchema = z.object({
   }
   if (Boolean(value.TURNSTILE_SITE_KEY) !== Boolean(value.TURNSTILE_SECRET_KEY)) {
     ctx.addIssue({ code: "custom", path: ["TURNSTILE_SITE_KEY"], message: "Configure Turnstile site and secret keys together or leave both blank" });
+  }
+  if (value.SMS_PROVIDER === "twilio" && (!value.SMS_FROM || !value.TWILIO_ACCOUNT_SID || !value.TWILIO_AUTH_TOKEN)) {
+    ctx.addIssue({ code: "custom", path: ["TWILIO_ACCOUNT_SID"], message: "Configure SMS_FROM, TWILIO_ACCOUNT_SID, and TWILIO_AUTH_TOKEN when SMS_PROVIDER is twilio" });
   }
 });
 

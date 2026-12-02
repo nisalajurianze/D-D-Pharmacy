@@ -4,6 +4,7 @@ import { Order } from "../models/Order.js";
 import { AuditLog } from "../models/AuditLog.js";
 import { ScheduledJobRun } from "../models/ScheduledJobRun.js";
 import { BranchSetting } from "../models/Settings.js";
+import { UploadAsset } from "../models/UploadAsset.js";
 import { createNotification } from "./notificationService.js";
 import { sendEmail } from "./emailService.js";
 import { env } from "../config/env.js";
@@ -14,8 +15,20 @@ const jobs = [];
 
 export function startScheduledJobs() {
   if (started) return;
+
+  // Prevent running scheduled jobs in PM2/cluster secondary instances
+  const isPrimaryInstance =
+    process.env.NODE_APP_INSTANCE === undefined ||
+    process.env.NODE_APP_INSTANCE === "0" ||
+    process.env.pm_id === undefined ||
+    process.env.pm_id === "0";
+
+  if (!isPrimaryInstance) {
+    console.log("Scheduled jobs skipped on secondary cluster instance.");
+    return;
+  }
+
   started = true;
-  runScheduledMaintenance().catch(logScheduledError);
   jobs.push(cron.schedule("0 * * * *", () => runScheduledMaintenance({ includeDailySummary: false }).catch(logScheduledError)));
   jobs.push(cron.schedule("0 18 * * *", () => runDailyRevenueSummary().catch(logScheduledError)));
   if (env.BACKUP_PROVIDER) {
@@ -28,13 +41,32 @@ export function stopScheduledJobs() {
   started = false;
 }
 
+export async function purgeOrphanedUploadAssets(hoursOld = 48) {
+  try {
+    const threshold = new Date(Date.now() - hoursOld * 60 * 60 * 1000);
+    const result = await UploadAsset.deleteMany({
+      $or: [
+        { relatedId: { $exists: false } },
+        { relatedId: null }
+      ],
+      createdAt: { $lte: threshold }
+    });
+    return result.deletedCount || 0;
+  } catch (error) {
+    console.warn("Purge orphaned upload assets failed:", error.message);
+    return 0;
+  }
+}
+
 export async function runScheduledMaintenance({ includeDailySummary = true } = {}) {
   const now = new Date();
+  await purgeOrphanedUploadAssets().catch(() => {});
   const expiryThreshold = new Date(now.getTime() + 45 * 24 * 60 * 60 * 1000);
   
+  const LIMIT = 5000;
   const [lowStockProducts, expiringProducts, branch] = await Promise.all([
-    Product.find({ $expr: { $lte: ["$stockQuantity", "$lowStockThreshold"] } }).lean(),
-    Product.find({ expiryDate: { $gte: now, $lte: expiryThreshold } }).lean(),
+    Product.find({ $expr: { $lte: ["$stockQuantity", "$lowStockThreshold"] } }).limit(LIMIT).lean(),
+    Product.find({ expiryDate: { $gte: now, $lte: expiryThreshold } }).limit(LIMIT).lean(),
     BranchSetting.findOne({ key: "default" }).select("email notificationSettings.emailEnabled").lean()
   ]);
 

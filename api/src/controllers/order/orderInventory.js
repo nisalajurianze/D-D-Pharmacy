@@ -180,11 +180,16 @@ export async function restockOrderItems(order, adminId = null, reason = "Order c
     const updatedProduct = item.variantId
       ? await Product.findOneAndUpdate(
           { _id: item.product, "variants._id": item.variantId },
-          { $inc: { "variants.$.stockQuantity": item.quantity, stockQuantity: item.quantity } },
+          { $inc: { "variants.$.stockQuantity": item.quantity, stockQuantity: item.quantity, soldCount: -item.quantity } },
           { new: true }
         )
-      : await Product.findByIdAndUpdate(item.product, { $inc: { stockQuantity: item.quantity } }, { new: true });
+      : await Product.findByIdAndUpdate(
+          item.product,
+          { $inc: { stockQuantity: item.quantity, soldCount: -item.quantity } },
+          { new: true }
+        );
     if (!updatedProduct) continue;
+    updatedProduct.soldCount = Math.max(Number(updatedProduct.soldCount || 0), 0);
     updatedProduct.stockStatus = getStockStatus(updatedProduct.stockQuantity, updatedProduct.lowStockThreshold);
     const updatedVariant = item.variantId ? updatedProduct.variants.id(item.variantId) : null;
     if (updatedVariant) updatedVariant.stockStatus = getStockStatus(updatedVariant.stockQuantity, updatedProduct.lowStockThreshold);

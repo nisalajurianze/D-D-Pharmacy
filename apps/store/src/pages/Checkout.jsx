@@ -5,7 +5,11 @@ import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import PharmacyIcon from "../components/PharmacyIcon.jsx";
+import { EmptyState } from "../components/EmptyState.jsx";
+import { TurnstileWidget } from "../components/TurnstileWidget.jsx";
 import { getUploadPolicy, uploadValidationError } from "../lib/uploadPolicy.js";
+import { formatCurrency } from "../lib/formatters.js";
+import { Check, Copy, FileText } from "lucide-react";
 
 function getBranchId(branch) {
   if (!branch) return "";
@@ -45,6 +49,39 @@ export function Checkout() {
   }, []);
   const [loyaltyRedeemInput, setLoyaltyRedeemInput] = useState(0);
   const [loyaltyError, setLoyaltyError] = useState("");
+  const [copiedField, setCopiedField] = useState("");
+  const [prescriptions, setPrescriptions] = useState([]);
+  const [selectedPrescriptionId, setSelectedPrescriptionId] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const transferReference = useMemo(() => "PHARM-" + Math.floor(100000 + Math.random() * 900000), []);
+  const hasControlledOrRx = useMemo(
+    () => items.some((item) => item.isPrescriptionRequired || item.medicineClassification === "Controlled" || item.medicineClassification === "Prescription"),
+    [items]
+  );
+
+  useEffect(() => {
+    if (!user) {
+      setPrescriptions([]);
+      return;
+    }
+    api("/prescriptions?limit=50")
+      .then((res) => {
+        const list = (Array.isArray(res) ? res : res?.docs || []).filter(
+          (rx) => !rx.linkedOrder && !["Completed", "Rejected/Closed"].includes(rx.status)
+        );
+        setPrescriptions(list);
+      })
+      .catch(() => setPrescriptions([]));
+  }, [user]);
+
+  function handleCopy(text, fieldName) {
+    if (!text) return;
+    navigator.clipboard.writeText(String(text));
+    setCopiedField(fieldName);
+    showToast(`${fieldName} copied to clipboard`, "success");
+    setTimeout(() => setCopiedField(""), 2000);
+  }
 
   const defaultAddress = useMemo(() => {
     return user?.addresses?.find((addr) => addr.isDefault) || user?.addresses?.[0];
@@ -115,7 +152,7 @@ export function Checkout() {
   useEffect(() => {
     if (appliedCoupon && subtotal < (appliedCoupon.minimumOrderAmount || 0)) {
       setAppliedCoupon(null);
-      setCouponError(`Coupon removed: subtotal is below Rs. ${appliedCoupon.minimumOrderAmount}`);
+      setCouponError(`Coupon removed: subtotal is below ${formatCurrency(appliedCoupon.minimumOrderAmount)}`);
     }
   }, [subtotal, appliedCoupon]);
 
@@ -216,14 +253,18 @@ export function Checkout() {
         return;
       }
     }
+    const activeCouponCode = typeof appliedCoupon === "string"
+      ? appliedCoupon
+      : appliedCoupon?.code || coupon.trim();
     const payload = {
       items: items.map((item) => ({ product: item._id, variantId: item.selectedVariant?._id, quantity: item.quantity })),
       fulfillmentMethod,
       paymentMethod,
       branch: selectedBranch || undefined,
-      couponCode: coupon,
+      couponCode: activeCouponCode || undefined,
       customerNotes: message,
-      loyaltyPointsRedeemed: loyaltyRedeemInput || 0,
+      loyaltyPointsRedeemed: Math.max(0, Math.floor(Number(loyaltyRedeemInput) || 0)),
+      prescriptionRequest: selectedPrescriptionId || undefined,
       delivery: {
         address: form.get("address"),
         area: selectedArea,
@@ -245,6 +286,7 @@ export function Checkout() {
         method: "POST",
         body: JSON.stringify({
           ...payload,
+          ...(user ? {} : { turnstileToken }),
           customerName: form.get("name"),
           customerEmail: form.get("email"),
           customerPhone: form.get("phone")
@@ -282,6 +324,7 @@ export function Checkout() {
       clearCart();
       setStep(3); // Move to confirmation step
     } catch (err) {
+      if (!user) setTurnstileReset((v) => v + 1);
       showToast(err.message || "Failed to create order", "error");
     } finally {
       setSubmitting(false);
@@ -313,8 +356,30 @@ export function Checkout() {
               )}
             </div>
           )}
-          <Link className="button primary" to="/profile">View Profile</Link>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+            {user ? (
+              <Link className="button primary" to={`/orders/${submitted._id}`}>Track Order &amp; Receipt</Link>
+            ) : (
+              <Link className="button primary" to="/orders/lookup">Track Guest Order</Link>
+            )}
+            <Link className="button ghost" to="/shop">Continue Shopping</Link>
+          </div>
         </div>
+      </section>
+    );
+  }
+
+  if (!items.length) {
+    return (
+      <section className="page section-shell">
+        <div className="page-header"><span className="eyebrow">Checkout</span><h1>Delivery or store pickup</h1></div>
+        <EmptyState
+          title="Your Pharmacy Cart is Empty"
+          description="Add medicines or wellness essentials before checking out."
+          buttonText="Browse Shop"
+          buttonLink="/shop"
+          illustrationType="cart"
+        />
       </section>
     );
   }
@@ -336,115 +401,135 @@ export function Checkout() {
       <div className="page-header"><span className="eyebrow">Checkout</span><h1>Delivery or store pickup</h1></div>
       <form className="checkout-layout" onSubmit={submit}>
         <div className="form-card">
+          <div className="checkout-step-block">
+            <div className="checkout-step-block-header">
+              <span className="checkout-badge-num">1</span>
+              <div>
+                <h3>Fulfillment &amp; Contact Details</h3>
+                <p>Choose delivery or pickup and provide your contact information.</p>
+              </div>
+            </div>
+
             <div className="segmented">
               {deliveryEnabled && <button type="button" className={fulfillmentMethod === "Delivery" ? "active" : ""} onClick={() => setFulfillmentMethod("Delivery")}><PharmacyIcon name="truck" size={17} /> Delivery</button>}
               {pickupEnabled && <button type="button" className={fulfillmentMethod === "Store Pickup" ? "active" : ""} onClick={() => setFulfillmentMethod("Store Pickup")}><PharmacyIcon name="store" size={17} /> Pickup</button>}
             </div>
-          <div className="form-grid">
-            <label>Name<input name="name" required placeholder="Customer name" defaultValue={user?.name || ""} /></label>
-            {!user && <label>Email<input name="email" required type="email" placeholder="Email for order lookup" /></label>}
-            <label>Phone<input name="phone" required placeholder="Phone number" defaultValue={user?.phone || ""} /></label>
-            {branches.length > 0 && (
-              <label className="wide" style={{ gridColumn: "span 2" }}>
-                Preferred pharmacy branch
-                <select value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)} required>
-                  {branches.map((branch) => (
-                    <option key={branch._id} value={branch._id}>
-                      {branch.name}{branch.address ? ` - ${branch.address}` : ""}{branch.isDefault ? " (Default)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {fulfillmentMethod === "Delivery" ? (
-              <>
-                {user?.addresses && user.addresses.length > 0 && (
-                  <div className="saved-addresses-picker wide" style={{ gridColumn: "span 2", marginBottom: "12px" }}>
-                    <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--muted)", display: "block", marginBottom: "8px" }}>Saved Addresses</span>
-                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                      {user.addresses.map((addr) => {
-                        const fullText = [addr.line1, addr.line2, addr.city, addr.area].filter(Boolean).join(", ");
-                        return (
-                          <button
-                            key={addr._id}
-                            type="button"
-                            className={`chip ${customAddress === fullText ? "" : "outlined"}`}
-                            onClick={() => {
-                              setCustomAddress(fullText);
-                              setSelectedArea(addr.area || "");
-                            }}
-                          >
-                            {addr.label || "Address"} ({addr.city})
-                          </button>
-                        );
-                      })}
-                      <button
-                        type="button"
-                        className={`chip ${user.addresses.every(addr => {
+
+            <div className="form-grid">
+              <label>Name<input name="name" required placeholder="Customer name" defaultValue={user?.name || ""} /></label>
+              {!user && <label>Email<input name="email" required type="email" placeholder="Email for order lookup" /></label>}
+              <label>Phone<input name="phone" required placeholder="Phone number" defaultValue={user?.phone || ""} /></label>
+              {branches.length > 0 && (
+                <label className="wide" style={{ gridColumn: "span 2" }}>
+                  Preferred pharmacy branch
+                  <select value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)} required>
+                    {branches.map((branch) => (
+                      <option key={branch._id} value={branch._id}>
+                        {branch.name}{branch.address ? ` - ${branch.address}` : ""}{branch.isDefault ? " (Default)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {fulfillmentMethod === "Delivery" ? (
+                <>
+                  {user?.addresses && user.addresses.length > 0 && (
+                    <div className="saved-addresses-picker wide" style={{ gridColumn: "span 2", marginBottom: "12px" }}>
+                      <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--muted)", display: "block", marginBottom: "8px" }}>Saved Addresses</span>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        {user.addresses.map((addr) => {
                           const fullText = [addr.line1, addr.line2, addr.city, addr.area].filter(Boolean).join(", ");
-                          return customAddress !== fullText;
-                        }) ? "" : "outlined"}`}
-                        onClick={() => {
-                          setCustomAddress("");
-                          setSelectedArea("");
-                        }}
-                      >
-                        New Address
-                      </button>
+                          return (
+                            <button
+                              key={addr._id}
+                              type="button"
+                              className={`chip ${customAddress === fullText ? "" : "outlined"}`}
+                              onClick={() => {
+                                setCustomAddress(fullText);
+                                setSelectedArea(addr.area || "");
+                              }}
+                            >
+                              {addr.label || "Address"} ({addr.city})
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          className={`chip ${user.addresses.every(addr => {
+                            const fullText = [addr.line1, addr.line2, addr.city, addr.area].filter(Boolean).join(", ");
+                            return customAddress !== fullText;
+                          }) ? "" : "outlined"}`}
+                          onClick={() => {
+                            setCustomAddress("");
+                            setSelectedArea("");
+                          }}
+                        >
+                          New Address
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
-                <label className="wide" style={{ gridColumn: "span 2" }}>
-                  Delivery Area
-                  <select
-                    value={selectedArea}
-                    onChange={(e) => setSelectedArea(e.target.value)}
-                    required
-                    style={{ marginTop: "4px", width: "100%" }}
-                  >
-                    <option value="">Select your area...</option>
-                    {settings?.delivery?.areas
-                      ?.filter((a) => a.active !== false)
-                      ?.map((a) => (
-                        <option key={a._id || a.name} value={a.name}>
-                          {a.name} (Rs. {a.fee.toLocaleString()})
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label className="wide" style={{ gridColumn: "span 2" }}>
-                  Delivery address
-                  <textarea
-                    name="address"
-                    required
-                    placeholder="Address"
-                    value={customAddress}
-                    onChange={(e) => setCustomAddress(e.target.value)}
-                  />
-                </label>
-                <label className="wide" style={{ gridColumn: "span 2" }}>
-                  Delivery time slot
-                  <select value={deliverySlot} onChange={(e) => setDeliverySlot(e.target.value)}>
-                    <option>Today 4 PM - 8 PM</option>
-                    <option>Tomorrow 9 AM - 1 PM</option>
-                    <option>Tomorrow 2 PM - 6 PM</option>
-                    <option>Store team call me first</option>
-                  </select>
-                </label>
-                <label className="wide" style={{ gridColumn: "span 2" }}>
-                  Delivery notes
-                  <textarea name="deliveryNotes" placeholder="Apartment, gate, preferred time..." />
-                </label>
-              </>
-            ) : (
-              <>
-                <label>Pickup person<input name="pickupName" placeholder="Pickup person name" defaultValue={user?.name || ""} /></label>
-                <label>Preferred pickup time<input name="pickupAt" type="datetime-local" /></label>
-                <label className="wide">Pickup instructions<textarea name="pickupInstructions" placeholder="Any pickup notes" /></label>
-              </>
-            )}
-            <label className="wide">Message<textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Notes for admin/pharmacist review" /></label>
+                  )}
+                  <label className="wide" style={{ gridColumn: "span 2" }}>
+                    Delivery Area
+                    <select
+                      value={selectedArea}
+                      onChange={(e) => setSelectedArea(e.target.value)}
+                      required
+                      style={{ marginTop: "4px", width: "100%" }}
+                    >
+                      <option value="">Select your area...</option>
+                      {settings?.delivery?.areas
+                        ?.filter((a) => a.active !== false)
+                        ?.map((a) => (
+                          <option key={a._id || a.name} value={a.name}>
+                            {a.name} ({formatCurrency(a.fee)})
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label className="wide" style={{ gridColumn: "span 2" }}>
+                    Delivery address
+                    <textarea
+                      name="address"
+                      required
+                      placeholder="Street address, building, apartment..."
+                      value={customAddress}
+                      onChange={(e) => setCustomAddress(e.target.value)}
+                    />
+                  </label>
+                  <label className="wide" style={{ gridColumn: "span 2" }}>
+                    Delivery time slot
+                    <select value={deliverySlot} onChange={(e) => setDeliverySlot(e.target.value)}>
+                      <option>Today 4 PM - 8 PM</option>
+                      <option>Tomorrow 9 AM - 1 PM</option>
+                      <option>Tomorrow 2 PM - 6 PM</option>
+                      <option>Store team call me first</option>
+                    </select>
+                  </label>
+                  <label className="wide" style={{ gridColumn: "span 2" }}>
+                    Delivery notes
+                    <textarea name="deliveryNotes" placeholder="Apartment, gate code, preferred timing notes..." />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label>Pickup person<input name="pickupName" placeholder="Pickup person name" defaultValue={user?.name || ""} /></label>
+                  <label>Preferred pickup time<input name="pickupAt" type="datetime-local" /></label>
+                  <label className="wide">Pickup instructions<textarea name="pickupInstructions" placeholder="Any pickup notes" /></label>
+                </>
+              )}
+            </div>
           </div>
+
+          <div className="checkout-step-block">
+            <div className="checkout-step-block-header">
+              <span className="checkout-badge-num">2</span>
+              <div>
+                <h3>Payment Method</h3>
+                <p>Select your preferred payment channel.</p>
+              </div>
+            </div>
+
             <div className="segmented">
               {enabledPaymentMethods.map((method) => (
                 <button key={method.value} type="button" className={paymentMethod === method.value ? "active" : ""} onClick={() => setPaymentMethod(method.value)}>
@@ -455,50 +540,139 @@ export function Checkout() {
                 </button>
               ))}
             </div>
-          {enabledPaymentMethods.length === 0 && <div className="safe-note">No checkout payment method is currently available. Contact the pharmacy team for assistance.</div>}
-          {paymentMethod === "Bank Transfer" && (
-            <div className="bank-transfer-panel">
-              {settings?.branch?.paymentMethods?.bankDetails && (
-                <div className="payment-slip">
-                  <div className="payment-slip-header">
-                    <h3>Bank Transfer Details</h3>
+
+            {enabledPaymentMethods.length === 0 && <div className="safe-note">No checkout payment method is currently available. Contact the pharmacy team for assistance.</div>}
+            {paymentMethod === "Bank Transfer" && (
+              <div className="bank-transfer-panel">
+                {settings?.branch?.paymentMethods?.bankDetails && (
+                  <div className="payment-slip">
+                    <div className="payment-slip-header">
+                      <h3>Bank Transfer Details</h3>
+                    </div>
+                    <div className="payment-slip-body">
+                      <p><strong>Bank Name:</strong> {settings.branch.paymentMethods.bankDetails.bankName}</p>
+                      <p><strong>Account Name:</strong> {settings.branch.paymentMethods.bankDetails.accountName}</p>
+                      <p className="copyable-line">
+                        <strong>Account Number:</strong> {settings.branch.paymentMethods.bankDetails.accountNumber}
+                        <button
+                          type="button"
+                          className="copy-chip-btn"
+                          onClick={() => handleCopy(settings.branch.paymentMethods.bankDetails.accountNumber, "Account Number")}
+                        >
+                          {copiedField === "Account Number" ? <Check size={12} /> : <Copy size={12} />}
+                          <span>{copiedField === "Account Number" ? "Copied" : "Copy"}</span>
+                        </button>
+                      </p>
+                      <p><strong>Branch:</strong> {settings.branch.paymentMethods.bankDetails.branch}</p>
+                      <p><strong>Amount to Pay:</strong> {formatCurrency(total)}</p>
+                      <p className="copyable-line">
+                        <strong>Reference:</strong> {transferReference}
+                        <button
+                          type="button"
+                          className="copy-chip-btn"
+                          onClick={() => handleCopy(transferReference, "Reference")}
+                        >
+                          {copiedField === "Reference" ? <Check size={12} /> : <Copy size={12} />}
+                          <span>{copiedField === "Reference" ? "Copied" : "Copy"}</span>
+                        </button>
+                      </p>
+                    </div>
                   </div>
-                  <div className="payment-slip-body">
-                    <p><strong>Bank Name:</strong> {settings.branch.paymentMethods.bankDetails.bankName}</p>
-                    <p><strong>Account Name:</strong> {settings.branch.paymentMethods.bankDetails.accountName}</p>
-                    <p><strong>Account Number:</strong> {settings.branch.paymentMethods.bankDetails.accountNumber}</p>
-                    <p><strong>Branch:</strong> {settings.branch.paymentMethods.bankDetails.branch}</p>
-                    <p><strong>Amount to Pay:</strong> Rs. {total.toLocaleString()}</p>
-                    <p><strong>Reference:</strong> PHARM-{Date.now()}</p>
+                )}
+                {user ? (
+                  <div className="receipt-upload-area">
+                    <label className="file-label">
+                      <PharmacyIcon name="upload" size={17} /> Upload receipt
+                      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setReceiptFile(e.target.files?.[0] || null)} />
+                    </label>
+                    {receiptFile?.type === "application/pdf" ? (
+                      <div className="safe-note" style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "8px" }}>
+                        <FileText size={16} /> PDF ready: {receiptFile.name}
+                      </div>
+                    ) : (
+                      receiptPreview && <img src={receiptPreview} alt="Receipt preview" className="receipt-preview" />
+                    )}
                   </div>
-                </div>
-              )}
-              {user ? (
-                <div className="receipt-upload-area">
-                  <label className="file-label">
-                    <PharmacyIcon name="upload" size={17} /> Upload receipt
-                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setReceiptFile(e.target.files?.[0])} />
-                  </label>
-                  {receiptPreview && <img src={receiptPreview} alt="Receipt preview" className="receipt-preview" />}
-                </div>
-              ) : (
-                <div className="safe-note">
-                  Place your guest order first. The pharmacy team will contact you to verify the bank transfer.
-                </div>
-              )}
+                ) : (
+                  <div className="safe-note">
+                    Place your guest order first. The pharmacy team will contact you to verify the bank transfer.
+                  </div>
+                )}
+              </div>
+            )}
+            {paymentMethod === "Payment Gateway" && <div className="safe-note">Hosted checkout only. Raw card/debit details are never stored in this platform.</div>}
+          </div>
+
+          <div className="checkout-step-block">
+            <div className="checkout-step-block-header">
+              <span className="checkout-badge-num">3</span>
+              <div>
+                <h3>Special Instructions &amp; Verification</h3>
+                <p>Attach a prescription if your order includes Rx or Controlled medicines.</p>
+              </div>
             </div>
-          )}
-          {paymentMethod === "Payment Gateway" && <div className="safe-note">Hosted checkout only. Raw card/debit details are never stored in this platform.</div>}
+            {hasControlledOrRx && (
+              <div className="form-group" style={{ marginBottom: "14px" }}>
+                <label>
+                  Link Uploaded Prescription {items.some((i) => i.medicineClassification === "Controlled") ? "(Required for Controlled medicine)" : "(Optional)"}
+                  {user ? (
+                    <select
+                      value={selectedPrescriptionId}
+                      onChange={(e) => setSelectedPrescriptionId(e.target.value)}
+                      required={items.some((i) => i.medicineClassification === "Controlled")}
+                    >
+                      <option value="">Select an active prescription request...</option>
+                      {prescriptions.map((rx) => (
+                        <option key={rx._id} value={rx._id}>
+                          {rx.prescriptionReference || rx.customerName || "Prescription"} ({rx.status})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={selectedPrescriptionId}
+                      onChange={(e) => setSelectedPrescriptionId(e.target.value)}
+                      placeholder="Paste prescription request ID (if required)"
+                      required={items.some((i) => i.medicineClassification === "Controlled")}
+                    />
+                  )}
+                </label>
+                {user && prescriptions.length === 0 && (
+                  <p className="text-muted" style={{ fontSize: "0.82rem", marginTop: "6px" }}>
+                    No active prescription requests found. <Link to="/prescription" style={{ color: "var(--accent)", fontWeight: 700 }}>Upload a prescription first ↗</Link>
+                  </p>
+                )}
+              </div>
+            )}
+            <label className="wide">
+              Message for Pharmacy Team
+              <textarea
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Allergies, delivery instructions, or notes for pharmacist review..."
+              />
+            </label>
+            {!user && (
+              <div style={{ marginTop: "14px" }}>
+                <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileReset} compact />
+              </div>
+            )}
+          </div>
         </div>
 
         <aside className="summary-panel">
           <h2>Order Summary</h2>
-          {items.map((item) => <span key={item._id}>{item.name} x {item.quantity}<b>Rs. {(item.price * item.quantity).toLocaleString()}</b></span>)}
+          {items.map((item) => (
+            <span key={`${item._id}:${item.selectedVariant?._id || "base"}`}>
+              {item.name}{item.selectedVariant?.label ? ` (${item.selectedVariant.label})` : ""} x {item.quantity}
+              <b>{formatCurrency(item.price * item.quantity)}</b>
+            </span>
+          ))}
           {relatedItems.length > 0 && (
             <>
               <h3 style={{ marginTop: "12px", fontSize: "0.9rem", color: "var(--muted)" }}>You may also like</h3>
               {relatedItems.slice(0, 2).map((product) => (
-                <span key={product._id} style={{ fontSize: "0.85rem" }}>{product.name}<b>Rs. {product.price.toLocaleString()}</b></span>
+                <span key={product._id} style={{ fontSize: "0.85rem" }}>{product.name}<b>{formatCurrency(product.price)}</b></span>
               ))}
             </>
           )}
@@ -522,8 +696,13 @@ export function Checkout() {
                 </button>
               </div>
             </label>
-            {couponError && <p style={{ color: "red", fontSize: "0.8rem", margin: "4px 0 0 0" }}>{couponError}</p>}
-            {appliedCoupon && <p style={{ color: "green", fontSize: "0.8rem", margin: "4px 0 0 0" }}>Coupon {appliedCoupon.code} applied!</p>}
+            {couponError && <p style={{ color: "var(--red)", fontSize: "0.8rem", margin: "4px 0 0 0" }}>{couponError}</p>}
+            {appliedCoupon && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "6px" }}>
+                <p style={{ color: "var(--green)", fontSize: "0.8rem", margin: 0 }}>Coupon {appliedCoupon.code || appliedCoupon} applied!</p>
+                <button type="button" className="button ghost small" onClick={() => { setAppliedCoupon(null); setCoupon(""); setCouponError(""); }}>Remove</button>
+              </div>
+            )}
           </div>
 
           {settings?.loyalty?.enabled && user && (
@@ -542,7 +721,8 @@ export function Checkout() {
                       max={user.loyaltyPoints || 0}
                       value={loyaltyRedeemInput || ""}
                       onChange={(e) => {
-                        const val = parseInt(e.target.value) || 0;
+                        const raw = parseInt(e.target.value, 10);
+                        const val = Number.isFinite(raw) ? Math.max(0, raw) : 0;
                         setLoyaltyRedeemInput(Math.min(val, user.loyaltyPoints || 0));
                         if (val > 0 && val < (settings.loyalty.minimumRedeemPoints || 0)) {
                           setLoyaltyError(`Minimum redemption is ${settings.loyalty.minimumRedeemPoints} points.`);
@@ -569,18 +749,18 @@ export function Checkout() {
                       Max
                     </button>
                   </div>
-                  {loyaltyError && <p style={{ color: "red", fontSize: "0.8rem", margin: "4px 0 0 0" }}>{loyaltyError}</p>}
-                  {loyaltyDiscount > 0 && <p style={{ color: "green", fontSize: "0.8rem", margin: "4px 0 0 0" }}>Loyalty discount of Rs. {loyaltyDiscount.toLocaleString()} applied!</p>}
+                  {loyaltyError && <p style={{ color: "var(--red)", fontSize: "0.8rem", margin: "4px 0 0 0" }}>{loyaltyError}</p>}
+                  {loyaltyDiscount > 0 && <p style={{ color: "var(--green)", fontSize: "0.8rem", margin: "4px 0 0 0" }}>Loyalty discount of {formatCurrency(loyaltyDiscount)} applied!</p>}
                 </>
               )}
             </div>
           )}
 
-          <span>Subtotal <b>Rs. {subtotal.toLocaleString()}</b></span>
-          <span>Discount <b>- Rs. {discount.toLocaleString()}</b></span>
-          {loyaltyDiscount > 0 && <span>Loyalty Discount <b>- Rs. {loyaltyDiscount.toLocaleString()}</b></span>}
-          <span>Delivery fee <b>Rs. {deliveryFee.toLocaleString()}</b></span>
-          <span className="total-line">Total <b>Rs. {total.toLocaleString()}</b></span>
+          <span>Subtotal <b>{formatCurrency(subtotal)}</b></span>
+          <span>Discount <b>- {formatCurrency(discount)}</b></span>
+          {loyaltyDiscount > 0 && <span>Loyalty Discount <b>- {formatCurrency(loyaltyDiscount)}</b></span>}
+          <span>Delivery fee <b>{formatCurrency(deliveryFee)}</b></span>
+          <span className="total-line">Total <b>{formatCurrency(total)}</b></span>
           <button className="button primary full" disabled={!items.length || submitting || enabledPaymentMethods.length === 0}>
             {submitting ? "Placing Order..." : "Place Order"}
           </button>

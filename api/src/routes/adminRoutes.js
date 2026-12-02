@@ -25,6 +25,7 @@ import { recalculateCustomerSegments, sendSegmentNotification } from "../control
 import { reviewMedicineSubscription } from "../controllers/subscriptionController.js";
 import { settingsModels, updateSettings, updateUserStatus, getBranchSettings, getDeliverySettings, getLoyaltySettings, getUploadPolicySettings } from "../controllers/settingsController.js";
 import { issuePasswordReset } from "../controllers/authController.js";
+import { adminListDeletionRequests, adminProcessDeletionRequest, adminProcessDeletionSchema } from "../controllers/privacyController.js";
 import { PERMISSIONS } from "../constants/permissions.js";
 import { authenticate } from "../middleware/auth.js";
 import { requireAdmin, requirePermission } from "../middleware/authorize.js";
@@ -61,7 +62,7 @@ import { StockMovement } from "../models/StockMovement.js";
 import { Supplier } from "../models/Supplier.js";
 import { Task } from "../models/Task.js";
 import { UploadAsset } from "../models/UploadAsset.js";
-import { User } from "../models/User.js";
+import { User, normalizePhoneNumber } from "../models/User.js";
 import { sanitizePlainText } from "../utils/sanitize.js";
 import { assertAdminCanManageUser } from "../utils/adminUserAccess.js";
 
@@ -134,7 +135,7 @@ function addRecurrenceInterval(date, frequency, interval = 1) {
 }
 
 async function scheduleNextRecurringTask(task, req, previousDoc) {
-  if (previousDoc?.status === "Completed" || task.status !== "Completed") return;
+  if (previousDoc?.status === "Resolved" || task.status !== "Resolved") return;
   if (!task.recurrence?.enabled || task.recurrence.frequency === "None") return;
 
   const interval = Math.max(1, Number(task.recurrence.interval || 1));
@@ -203,6 +204,8 @@ adminRoutes.get("/exports/:type", requirePermission(PERMISSIONS.EXPORT_REPORTS),
 adminRoutes.get("/backups", requirePermission(PERMISSIONS.EXPORT_REPORTS), listBackups);
 adminRoutes.post("/backups/run", requirePermission(PERMISSIONS.MANAGE_SETTINGS), auditAction("trigger_cloud_backup", "BackupRun"), triggerCloudBackup);
 adminRoutes.post("/backups/:id/restore", requirePermission(PERMISSIONS.MANAGE_SETTINGS), validate(restoreBackupSchema), auditAction("restore_cloud_backup", "BackupRun"), restoreCloudBackup);
+adminRoutes.get("/privacy/deletions", requirePermission(PERMISSIONS.MANAGE_USERS), adminListDeletionRequests);
+adminRoutes.post("/privacy/deletions/:id", requirePermission(PERMISSIONS.MANAGE_USERS), validate(adminProcessDeletionSchema), adminProcessDeletionRequest);
 adminRoutes.get("/notifications", listNotifications);
 adminRoutes.get("/notifications/stream", streamNotifications);
 adminRoutes.get("/notifications/unread-count", getUnreadNotificationCount);
@@ -235,8 +238,13 @@ adminRoutes.get(
   requirePermission(PERMISSIONS.MANAGE_NOTIFICATIONS),
   asyncHandler(async (req, res) => {
     const notification = await Notification.findById(req.params.id).populate("recipient", "name email role");
-    if (!notification) return res.status(404).json({ success: false, message: "Notification not found" });
-    res.json({ success: true, data: notification });
+    if (!notification) throw new ApiError(404, "Notification not found");
+    const safeNotification = notification.toObject();
+    const recipientId = String(safeNotification.recipient?._id || safeNotification.recipient || "");
+    if (recipientId && recipientId !== String(req.user._id) && /token=/i.test(safeNotification.link || "")) {
+      safeNotification.link = safeNotification.link.split("?")[0];
+    }
+    res.json({ success: true, data: safeNotification });
   })
 );
 adminRoutes.patch("/notifications/:id/read", markNotificationRead);
@@ -248,10 +256,11 @@ adminRoutes.patch(
   auditAction("update_notification", "Notification"),
   asyncHandler(async (req, res) => {
     const update = { ...req.validated.body };
+    if (update.phone !== undefined) update.phoneNormalized = normalizePhoneNumber(update.phone);
     if (update.title !== undefined) update.title = sanitizePlainText(update.title, { maxLength: 160 });
     if (update.message !== undefined) update.message = sanitizePlainText(update.message, { maxLength: 2000 });
     const notification = await Notification.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
-    if (!notification) return res.status(404).json({ success: false, message: "Notification not found" });
+    if (!notification) throw new ApiError(404, "Notification not found");
     res.json({ success: true, data: notification });
   })
 );
@@ -260,7 +269,8 @@ adminRoutes.delete(
   requirePermission(PERMISSIONS.MANAGE_NOTIFICATIONS),
   auditAction("delete_notification", "Notification"),
   asyncHandler(async (req, res) => {
-    await Notification.findByIdAndDelete(req.params.id);
+    const deleted = await Notification.findByIdAndDelete(req.params.id);
+    if (!deleted) throw new ApiError(404, "Notification not found");
     res.json({ success: true, data: { id: req.params.id } });
   })
 );
@@ -281,29 +291,33 @@ adminRoutes.post(
         const name = String(row.name || row.Name || "").trim();
         if (!email || !name) throw new Error("name and email are required");
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("email is invalid");
-        const status = row.status && ["Active", "Suspended", "Deactivated", "Pending Verification"].includes(row.status)
-          ? row.status
-          : "Pending Verification";
-        const loyaltyPoints = row.loyaltyPoints || row.loyalty || row.points
-          ? Math.max(0, Number.parseInt(row.loyaltyPoints || row.loyalty || row.points, 10) || 0)
-          : 0;
-        const update = {
-          name,
-          email,
-          phone: String(row.phone || row.Phone || "").trim(),
-          role: "Customer",
-          status,
-          loyaltyPoints
-        };
+        const rawStatus = row.status || row.Status;
+        const rawPhone = row.phone ?? row.Phone;
+        const rawPoints = row.loyaltyPoints ?? row.loyalty ?? row.points;
+        const parsedStatus = rawStatus && ["Active", "Suspended", "Deactivated", "Pending Verification"].includes(rawStatus)
+          ? rawStatus
+          : undefined;
+        const parsedPoints = rawPoints !== undefined && String(rawPoints).trim() !== ""
+          ? Math.max(0, Number.parseInt(rawPoints, 10) || 0)
+          : undefined;
 
         const existing = await User.findOne({ email });
         if (existing && existing.role !== "Customer") throw new Error("email belongs to a staff/admin account");
         if (existing) {
-          await User.updateOne({ _id: existing._id }, { $set: update }, { runValidators: true });
+          existing.name = name;
+          if (rawPhone !== undefined && String(rawPhone).trim() !== "") existing.phone = String(rawPhone).trim();
+          if (parsedStatus !== undefined) existing.status = parsedStatus;
+          if (parsedPoints !== undefined) existing.loyaltyPoints = parsedPoints;
+          await existing.save();
           imported.push(existing._id);
         } else {
           const user = new User({
-            ...update,
+            name,
+            email,
+            phone: String(rawPhone || "").trim(),
+            role: "Customer",
+            status: parsedStatus || "Pending Verification",
+            loyaltyPoints: parsedPoints ?? 0,
             password: crypto.randomBytes(24).toString("hex")
           });
           await user.save();
@@ -343,15 +357,21 @@ adminRoutes.patch(
   auditAction("update_user", "User"),
   asyncHandler(async (req, res) => {
     const target = await User.findById(req.params.id);
+    if (!target) throw new ApiError(404, "User not found");
     const update = { ...req.validated.body };
+    if (update.phone !== undefined) update.phoneNormalized = normalizePhoneNumber(update.phone);
     if (update.permissionProfile && !(await Role.exists({ _id: update.permissionProfile, status: "Active", systemRole: false }))) {
       throw new ApiError(400, "Select an active custom permission profile");
     }
     await assertAdminCanManageUser(req.user, target, update);
     const mutation = { $set: { ...update } };
+    if (update.status && update.status !== "Active") {
+      mutation.$set.activeSessions = [];
+      mutation.$unset = { ...(mutation.$unset || {}), refreshTokenHash: 1 };
+    }
     if (update.permissionProfile === "") {
       delete mutation.$set.permissionProfile;
-      mutation.$unset = { permissionProfile: 1 };
+      mutation.$unset = { ...(mutation.$unset || {}), permissionProfile: 1 };
     }
     const user = await User.findByIdAndUpdate(req.params.id, mutation, { new: true, runValidators: true })
       .select("name email phone role status loyaltyPoints permissions permissionProfile customerTags internalNotes avatar createdAt")
@@ -411,6 +431,7 @@ mountResource("/categories", Category, {
   permission: PERMISSIONS.MANAGE_CATEGORIES,
   searchFields: ["name", "description", "section"],
   filterFields: ["status", "section"],
+  populate: ["parent"],
   beforeRemove: assertCategoryCanBeDeleted
 });
 mountResource("/inventory/stock-movements", StockMovement, {
@@ -495,7 +516,30 @@ mountResource("/complaints", ComplaintReturn, {
   populate: ["customer", "order", "assignedTo"],
   blockedFields: ["customer", "order", "type", "reason", "attachment", "internalNotes"],
   saveOnUpdate: true,
-  beforeUpdate: validateActiveStaffRecord,
+  beforeUpdate: async (doc, req, previousDoc) => {
+    await validateActiveStaffRecord(doc, req, previousDoc);
+    if (doc.adminReply && doc.adminReply !== previousDoc?.adminReply) {
+      doc.repliedBy = req.user?._id;
+      doc.repliedAt = new Date();
+    }
+  },
+  afterUpdate: async (doc, _req, previousDoc) => {
+    if (!doc.customer) return;
+    const statusChanged = doc.status !== previousDoc?.status;
+    const replyChanged = Boolean(doc.adminReply && doc.adminReply !== previousDoc?.adminReply);
+    if (!statusChanged && !replyChanged) return;
+    const userDoc = await User.findById(doc.customer).select("email").lean();
+    await createNotification({
+      recipient: doc.customer,
+      type: "complaint_updated",
+      title: `Support ticket ${doc.status}`,
+      message: replyChanged ? doc.adminReply : `Your complaint/return is now ${doc.status}.`,
+      relatedModel: "ComplaintReturn",
+      relatedId: doc._id,
+      link: "/complaints",
+      email: userDoc?.email
+    }).catch(() => {});
+  },
   beforeRemove: preventHistoricalRecordDelete("complaint")
 });
 adminRoutes.patch("/reviews/:id/photos/:photoId", requirePermission(PERMISSIONS.MANAGE_PRODUCTS), validate(reviewPhotoModerationSchema), auditAction("moderate_review_photo", "Review"), moderateReviewPhoto);
@@ -513,7 +557,8 @@ mountResource("/coupons", Coupon, {
   searchFields: ["code"],
   filterFields: ["active", "discountType"],
   blockedFields: ["createdBy", "usedCount"],
-  createActorFields: ["createdBy"]
+  createActorFields: ["createdBy"],
+  saveOnUpdate: true
 });
 adminRoutes.post("/suppliers/:id/internal-notes", requirePermission(PERMISSIONS.MANAGE_SUPPLIERS), validate(internalNoteSchema), auditAction("append_supplier_internal_note", "Supplier"), appendSupplierInternalNote);
 mountResource("/suppliers", Supplier, {
@@ -703,6 +748,7 @@ function mountResource(path, Model, options) {
 }
 
 function parseCsvRows(csv) {
+  const cleanCsv = String(csv || "").replace(/^\uFEFF/, "");
   const rows = [];
   let row = [];
   let cell = "";
@@ -719,9 +765,9 @@ function parseCsvRows(csv) {
     }
   };
 
-  for (let index = 0; index < csv.length; index += 1) {
-    const char = csv[index];
-    const next = csv[index + 1];
+  for (let index = 0; index < cleanCsv.length; index += 1) {
+    const char = cleanCsv[index];
+    const next = cleanCsv[index + 1];
     if (char === '"' && quoted && next === '"') {
       cell += '"';
       index += 1;

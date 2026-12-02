@@ -1,40 +1,49 @@
-import { createContext, useContext, useState, useCallback } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { X } from "lucide-react";
-import { CSSTransition, TransitionGroup } from "react-transition-group";
 
 const ToastContext = createContext(null);
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const timersRef = useRef(new Map());
+
+  const removeToast = useCallback((id) => {
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   const addToast = useCallback((message, type = "info", duration = 4000) => {
     const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, message, type, duration }]);
+    setToasts((prev) => [...prev.slice(-4), { id, message, type, duration }]);
     if (duration) {
-      setTimeout(() => removeToast(id), duration);
+      const timer = setTimeout(() => removeToast(id), duration);
+      timersRef.current.set(id, timer);
     }
-  }, []);
+  }, [removeToast]);
 
-  const removeToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((timer) => clearTimeout(timer));
+      timersRef.current.clear();
+    };
   }, []);
 
   return (
     <ToastContext.Provider value={{ addToast, removeToast }}>
       {children}
-      <div className="toast-container">
-        <TransitionGroup>
-          {toasts.map((toast) => (
-            <CSSTransition key={toast.id} timeout={200} classNames="toast-slide">
-              <div className={`toast toast-${toast.type}`}>
-                <span>{toast.message}</span>
-                <button onClick={() => removeToast(toast.id)} aria-label="Close">
-                  <X size={16} />
-                </button>
-              </div>
-            </CSSTransition>
-          ))}
-        </TransitionGroup>
+      <div className="toast-container" aria-live="polite" aria-atomic="true">
+        {toasts.map((toast) => (
+          <div key={toast.id} className={`toast toast-${toast.type} toast-slide-enter-active`} role="status">
+            <span>{toast.message}</span>
+            <button type="button" onClick={() => removeToast(toast.id)} aria-label="Close">
+              <X size={16} />
+            </button>
+          </div>
+        ))}
       </div>
     </ToastContext.Provider>
   );

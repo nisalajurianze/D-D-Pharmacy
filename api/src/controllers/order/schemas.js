@@ -29,7 +29,8 @@ const checkoutBodySchema = z.object({
   couponCode: optionalText(80),
   customerNotes: optionalText(1000),
   loyaltyPointsRedeemed: z.number().int().min(0).optional(),
-  branch: objectIdSchema.optional()
+  branch: objectIdSchema.optional(),
+  prescriptionRequest: objectIdSchema.optional()
 }).strict();
 
 export const checkoutSchema = z.object({
@@ -91,5 +92,20 @@ export const verifyPaymentSchema = z.object({
   body: z.object({
     status: z.enum(["Approved", "Rejected"]),
     notes: optionalText(1000)
+  }).strict()
+});
+
+export const pharmacistOverrideSchema = z.object({
+  body: z.object({
+    overriddenRule: z.enum(["QuantityLimitExceeded", "PrescriptionValidationBypass", "ControlledSubstanceOverride"]),
+    overrideReason: z.string().trim().min(5).max(1000),
+    productId: objectIdSchema
+  }).strict()
+});
+
+export const resolveOrderEditRequestSchema = z.object({
+  body: z.object({
+    status: z.enum(["Reviewed", "Rejected"]),
+    adminNote: optionalText(1000)
   }).strict()
 });

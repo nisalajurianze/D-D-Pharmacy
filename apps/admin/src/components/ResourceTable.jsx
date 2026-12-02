@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { CheckCircle, Download, PackageCheck, Plus, RotateCcw, Search, Truck } from "lucide-react";
+import { CheckCircle, Download, PackageCheck, Plus, RotateCcw, Search, Trash2, Truck } from "lucide-react";
 import { api } from "../lib/api.js";
 import { resourceEndpoint } from "../data/adminSections.js";
 import { TableSkeleton } from "./Skeleton.jsx";
 import { showToast } from "./ToastProvider.jsx";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { formatCurrency } from "../lib/formatters.js";
 
 const dedicatedDetailPaths = {
   chat: "/admin/chat",
@@ -17,7 +18,8 @@ const readOnlySections = new Set(["audit-logs", "chat", "medicine-subscriptions"
 
 export function ResourceTable({ section }) {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get("search") || "");
   const [status, setStatus] = useState("");
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -54,7 +56,7 @@ export function ResourceTable({ section }) {
         const params = new URLSearchParams();
         if (query) params.set("search", query);
         if (status) params.set("status", status);
-        if (section.key === "receipts") params.set("paymentStatus", "Payment Submitted");
+        if (section.key === "receipts") params.set("paymentStatus", "Payment Submitted,Payment Under Review");
         const data = await api(`${endpoint}?${params.toString()}`);
         const docs = data.docs || data.statusCounts || data.daily || [];
         setRows(Array.isArray(docs) ? normalizeRows(docs, section.key) : []);
@@ -262,6 +264,22 @@ export function ResourceTable({ section }) {
     }
   }
 
+  async function deleteRecord(row) {
+    const id = row.raw?._id;
+    if (!endpoint || !id || !canWrite || saving) return;
+    if (!window.confirm(`Delete "${row.name}"? This action cannot be undone.`)) return;
+    setSaving(true);
+    try {
+      await api(`${endpoint}/${id}`, { method: "DELETE" });
+      showToast("Record deleted.", "success");
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      showToast(err.message || "Unable to delete record.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="resource-card">
       <div className="resource-toolbar">
@@ -275,16 +293,34 @@ export function ResourceTable({ section }) {
         </label>
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
-          <option>Pending</option>
-          <option>Under Review</option>
-          <option>Active</option>
-          <option>Completed</option>
-          <option>Cancelled</option>
+          {[
+            "Pending",
+            "Under Review",
+            "Confirmed",
+            "Ready for Pickup",
+            "Out for Delivery",
+            "Approved",
+            "Rejected",
+            "Resolved",
+            "Reopened",
+            "Active",
+            "Published",
+            "Draft",
+            "Ordered",
+            "Received",
+            "Scheduled",
+            "Completed",
+            "Cancelled",
+            "Hidden",
+            "Inactive"
+          ].map((opt) => (
+            <option key={opt} value={opt}>{opt}</option>
+          ))}
         </select>
         <button className="button ghost" type="button" onClick={() => { setQuery(""); setStatus(""); }}>
           <RotateCcw size={16} /> Reset
         </button>
-        <button className="button ghost" type="button" disabled title="Use Backup / Exports for downloadable reports">
+        <button className="button ghost" type="button" onClick={() => navigate("/admin/exports")} title="Open Backup / Exports">
           <Download size={16} /> Export
         </button>
         <button className="button primary" type="button" disabled={!canWrite} onClick={openCreateEditor} title={canWrite ? "Create a new record" : "Use the dedicated workflow for this section"}>
@@ -392,23 +428,28 @@ export function ResourceTable({ section }) {
                         <button className="button ghost small" type="button" onClick={() => updateOrderStatus(row, "Cancelled")} disabled={Boolean(orderActionId)}>Cancel</button>
                       )}
                       {section.key === "orders" && row.raw?.fulfillmentMethod === "Delivery" && !row.raw?.courier?.dispatchId && !["Cancelled", "Completed"].includes(row.status) && (
-                        <button className="button ghost small" type="button" onClick={() => updateCourier(row, "dispatch")} disabled={Boolean(orderActionId)}>
+                        <button className="button ghost small" type="button" onClick={() => updateCourier(row, "dispatch")} disabled={Boolean(orderActionId)} title="Create a courier dispatch for this delivery order">
                           <Truck size={14} /> Dispatch courier
                         </button>
                       )}
                       {section.key === "orders" && row.raw?.courier?.dispatchId && (
-                        <button className="button ghost small" type="button" onClick={() => updateCourier(row, "refresh")} disabled={Boolean(orderActionId)}>
+                        <button className="button ghost small" type="button" onClick={() => updateCourier(row, "refresh")} disabled={Boolean(orderActionId)} title="Fetch latest tracking updates from courier provider">
                           <RotateCcw size={14} /> Refresh tracking
                         </button>
                       )}
                       {section.key === "receipts" && row.raw?.payment?.receipt?.url && (
                         <a className="button ghost small" href={row.raw.payment.receipt.url} target="_blank" rel="noreferrer">View receipt</a>
                       )}
-                      {section.key === "receipts" && row.raw?.payment?.status === "Payment Submitted" && (
+                      {section.key === "receipts" && ["Payment Submitted", "Payment Under Review"].includes(row.raw?.payment?.status) && (
                         <>
                           <button className="button primary small" type="button" onClick={() => verifyReceipt(row, "Approved")} disabled={Boolean(orderActionId)}>Approve</button>
                           <button className="button ghost small" type="button" onClick={() => verifyReceipt(row, "Rejected")} disabled={Boolean(orderActionId)}>Reject</button>
                         </>
+                      )}
+                      {canWrite && row.raw?._id && !["branch-inventory", "notifications"].includes(section.key) && (
+                        <button className="button ghost small" type="button" onClick={() => deleteRecord(row)} disabled={saving} title="Delete record">
+                          <Trash2 size={14} /> Delete
+                        </button>
                       )}
                       {section.key === "purchase-orders" && !["Received", "Cancelled"].includes(row.status) && (
                         <button
@@ -424,7 +465,7 @@ export function ResourceTable({ section }) {
                       )}
                       {section.key === "medicine-subscriptions" && row.status === "Pending Pharmacist Review" && (
                         <>
-                          <button className="button primary small" type="button" onClick={() => reviewMedicineSubscription(row, "Active")} disabled={saving}>
+                          <button className="button primary small" type="button" onClick={() => reviewMedicineSubscription(row, "Active")} disabled={saving} title="Approve and activate this recurring medicine subscription">
                             <CheckCircle size={15} /> Activate
                           </button>
                           <button className="button ghost small" type="button" onClick={() => reviewMedicineSubscription(row, "Rejected")} disabled={saving}>Reject</button>
@@ -492,9 +533,9 @@ function normalizeRows(docs, sectionKey) {
     return {
       id: doc.orderNumber || doc.code || doc.sku || doc._id || doc.id || `ROW-${index + 1}`,
       name: pendingEdit ? `${baseName} - Edit requested` : baseName,
-      status: doc.status || (doc.active === true ? "Active" : "Open"),
+      status: sectionKey === "receipts" ? (doc.payment?.status || doc.status || "Pending") : (doc.status || (doc.active === true ? "Active" : "Open")),
       owner: rowOwner(doc, sectionKey),
-      total: doc.total ? `Rs. ${Number(doc.total).toLocaleString()}` : doc.stockQuantity ?? doc.payment?.status ?? "View",
+      total: doc.total ? `${formatCurrency(Number(doc.total))}${doc.payment?.status ? ` (${doc.payment.status})` : ""}` : doc.stockQuantity ?? doc.payment?.status ?? "View",
       raw: doc
     };
   });

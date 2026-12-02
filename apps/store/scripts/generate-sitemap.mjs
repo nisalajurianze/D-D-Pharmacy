@@ -4,7 +4,22 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(__dirname, "../public");
-const siteUrl = (process.env.VITE_SITE_URL || process.env.SITE_URL || "https://your-store.vercel.app").replace(/\/+$/, "");
+const rawSiteUrl = process.env.VITE_SITE_URL || process.env.SITE_URL || "";
+const isProduction = process.env.NODE_ENV === "production";
+const PLACEHOLDER_PATTERNS = ["localhost", "127.0.0.1", "your-store", "example.com"];
+const looksPlaceholder = !rawSiteUrl || PLACEHOLDER_PATTERNS.some((p) => rawSiteUrl.includes(p));
+
+if (isProduction && looksPlaceholder) {
+  console.error("\n\u274c VITE_SITE_URL must be set to a real production domain.");
+  console.error("   Current value:", rawSiteUrl || "(empty)");
+  console.error("   Set it in your Vercel environment variables.\n");
+  process.exit(1);
+}
+
+const siteUrl = (looksPlaceholder ? "http://localhost:5173" : rawSiteUrl).replace(/\/+$/, "");
+if (looksPlaceholder) {
+  console.warn("\u26a0\ufe0f  VITE_SITE_URL not set. Using localhost fallback for dev sitemap.");
+}
 const today = new Date().toISOString().slice(0, 10);
 
 const publicRoutes = [

@@ -9,13 +9,23 @@ const accessTtlSeconds = 5 * 60;
 
 export function rewritePrivateAssetLinks(payload) {
   if (!payload || typeof payload !== "object") return payload;
-  const serialized = JSON.parse(JSON.stringify(payload));
-  walk(serialized);
-  return serialized;
+  try {
+    const serialized = JSON.parse(JSON.stringify(payload, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
+    walk(serialized);
+    return serialized;
+  } catch {
+    return payload;
+  }
 }
 
 export async function streamPrivateAsset(req, res) {
-  const publicId = String(req.params.publicId || "");
+  const rawPublicId = req.params[0] ?? req.params.publicId ?? "";
+  let publicId = "";
+  try {
+    publicId = decodeURIComponent(String(rawPublicId));
+  } catch {
+    publicId = String(rawPublicId);
+  }
   const expiresAt = Number(req.query.expires);
   const token = String(req.query.token || "");
   if (!publicId || !Number.isInteger(expiresAt) || !token || expiresAt < Math.floor(Date.now() / 1000)) {
@@ -26,22 +36,42 @@ export async function streamPrivateAsset(req, res) {
   const asset = await UploadAsset.findOne({ publicId, access: "private" }).lean();
   if (!asset) throw new ApiError(404, "Private asset not found");
 
+  // Fail-closed block: PDF/raw assets must be verified clean before access is permitted
+  if (asset.format === "pdf" || asset.resourceType === "raw") {
+    if (asset.scanStatus !== "clean") {
+      throw new ApiError(403, "File cannot be accessed: malware scan in progress or file rejected");
+    }
+  }
+
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
+  const timeout = setTimeout(() => controller.abort(), 15_000);
   let upstream;
   try {
     upstream = await fetch(asset.secureUrl || asset.url, { signal: controller.signal });
   } catch {
-    throw new ApiError(503, "Private asset is temporarily unavailable");
-  } finally {
     clearTimeout(timeout);
+    throw new ApiError(503, "Private asset is temporarily unavailable");
   }
-  if (!upstream.ok || !upstream.body) throw new ApiError(502, "Private asset could not be loaded");
+  if (!upstream.ok || !upstream.body) {
+    clearTimeout(timeout);
+    throw new ApiError(502, "Private asset could not be loaded");
+  }
 
   res.setHeader("Cache-Control", "private, no-store, max-age=0");
-  res.setHeader("Content-Type", upstream.headers.get("content-type") || contentTypeFor(asset.format));
+  res.setHeader(
+    "Content-Type",
+    upstream.headers.get("content-type") || contentTypeFor(asset.format, asset.resourceType)
+  );
   if (asset.bytes) res.setHeader("Content-Length", String(asset.bytes));
-  Readable.fromWeb(upstream.body).pipe(res);
+  const stream = Readable.fromWeb(upstream.body);
+  stream.on("end", () => clearTimeout(timeout));
+  stream.on("close", () => clearTimeout(timeout));
+  stream.on("error", () => {
+    clearTimeout(timeout);
+    if (!res.headersSent) res.status(502).end();
+    else res.destroy();
+  });
+  stream.pipe(res);
 }
 
 function walk(value) {
@@ -84,8 +114,8 @@ function apiPublicUrl() {
   return (env.API_PUBLIC_URL || `http://localhost:${env.PORT}`).replace(/\/$/, "");
 }
 
-function contentTypeFor(format) {
-  if (format === "pdf") return "application/pdf";
+function contentTypeFor(format, resourceType) {
+  if (format === "pdf" || resourceType === "raw") return "application/pdf";
   if (format === "png") return "image/png";
   if (format === "webp") return "image/webp";
   return "image/jpeg";

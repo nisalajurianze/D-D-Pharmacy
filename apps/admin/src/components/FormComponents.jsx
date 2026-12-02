@@ -21,16 +21,20 @@ export function Button({ type = "button", variant = "primary", size, children, .
   );
 }
 
-export function Input({ label, type = "text", error, ...props }) {
+export function Input({ label, type = "text", error, helperText, className = "", ...props }) {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
   const inputType = isPassword && showPassword ? "text" : type;
 
   return (
-    <label className="form-field">
+    <label className={`form-field ${className}`.trim()}>
       {label && <span>{label}</span>}
       <div className="input-wrapper">
-        <input type={inputType} {...props} />
+        <input
+          type={inputType}
+          style={isPassword ? { paddingRight: "42px", ...(props.style || {}) } : props.style}
+          {...props}
+        />
         {isPassword && (
           <button
             type="button"
@@ -42,33 +46,37 @@ export function Input({ label, type = "text", error, ...props }) {
           </button>
         )}
       </div>
+      {helperText && !error && <small className="field-helper">{helperText}</small>}
       {error && <span className="field-error">{error}</span>}
     </label>
   );
 }
 
-export function Select({ label, options = [], error, ...props }) {
+export function Select({ label, options = [], error, helperText, includePlaceholder = false, ...props }) {
+  const hasBlankOption = options.some((opt) => opt.value === "");
   return (
     <label className="form-field">
       {label && <span>{label}</span>}
       <select {...props}>
-        <option value="">Select...</option>
+        {includePlaceholder && !hasBlankOption && <option value="">Select...</option>}
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
           </option>
         ))}
       </select>
+      {helperText && !error && <small className="field-helper">{helperText}</small>}
       {error && <span className="field-error">{error}</span>}
     </label>
   );
 }
 
-export function Textarea({ label, error, ...props }) {
+export function Textarea({ label, error, helperText, ...props }) {
   return (
     <label className="form-field">
       {label && <span>{label}</span>}
       <textarea {...props} />
+      {helperText && !error && <small className="field-helper">{helperText}</small>}
       {error && <span className="field-error">{error}</span>}
     </label>
   );

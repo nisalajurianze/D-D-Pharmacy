@@ -5,8 +5,8 @@ import { ModalDrawer } from "./ModalDrawer.jsx";
 import { showToast } from "./ToastProvider.jsx";
 import { X } from "lucide-react";
 
-export function CategoryForm({ category = null, onSave, onCancel }) {
-  const [formData, setFormData] = useState({
+function emptyCategoryForm() {
+  return {
     name: "",
     slug: "",
     description: "",
@@ -19,7 +19,11 @@ export function CategoryForm({ category = null, onSave, onCancel }) {
     imageUrl: "",
     imagePublicId: "",
     imageAlt: ""
-  });
+  };
+}
+
+export function CategoryForm({ category = null, onSave, onCancel }) {
+  const [formData, setFormData] = useState(emptyCategoryForm);
 
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -27,13 +31,14 @@ export function CategoryForm({ category = null, onSave, onCancel }) {
   const [imagePreview, setImagePreview] = useState(null);
 
   useEffect(() => {
+    const defaults = emptyCategoryForm();
     if (category) {
       setFormData({
-        ...formData,
+        ...defaults,
         name: category.name || "",
         slug: category.slug || "",
         description: category.description || "",
-        parent: category.parent?._id || "",
+        parent: category.parent?._id || (typeof category.parent === "string" ? category.parent : "") || "",
         section: category.section || "",
         status: category.status || "Active",
         displayOrder: category.displayOrder?.toString() || "0",
@@ -51,7 +56,12 @@ export function CategoryForm({ category = null, onSave, onCancel }) {
           publicId: category.image.publicId,
           alt: category.image.alt || ""
         });
+      } else {
+        setImagePreview(null);
       }
+    } else {
+      setFormData(defaults);
+      setImagePreview(null);
     }
     
     // Load parent categories (excluding self to prevent circular references)
@@ -133,10 +143,11 @@ export function CategoryForm({ category = null, onSave, onCancel }) {
     setSaving(true);
     
     try {
-      // Prepare category data
+      const isEditing = Boolean(category && category._id);
       const categoryData = {
         ...formData,
         displayOrder: parseInt(formData.displayOrder) || 0,
+        parent: formData.parent ? formData.parent : (isEditing ? null : undefined),
         image: formData.imageUrl
           ? {
               url: formData.imageUrl,
@@ -148,13 +159,16 @@ export function CategoryForm({ category = null, onSave, onCancel }) {
       delete categoryData.imageUrl;
       delete categoryData.imagePublicId;
       delete categoryData.imageAlt;
-      
-      // Remove empty values
-      Object.keys(categoryData).forEach(key => {
-        if (categoryData[key] === "" || categoryData[key] === null || categoryData[key] === undefined) {
-          delete categoryData[key];
-        }
-      });
+
+      if (!isEditing) {
+        Object.keys(categoryData).forEach((key) => {
+          if (categoryData[key] === "" || categoryData[key] === null || categoryData[key] === undefined) {
+            delete categoryData[key];
+          }
+        });
+      } else if (!categoryData.slug) {
+        delete categoryData.slug;
+      }
       
       let result;
       if (category && category._id) {
@@ -183,7 +197,7 @@ export function CategoryForm({ category = null, onSave, onCancel }) {
   };
 
   return (
-    <ModalDrawer isOpen={true} onClose={onCancel} size="lg">
+    <ModalDrawer isOpen={true} onClose={onCancel} title={category ? `Edit ${category.name || "Category"}` : "Add New Category"} size="lg">
       <form onSubmit={handleSubmit} className="form-grid">
         <div className="form-column">
           <h3>Category Information</h3>
@@ -197,11 +211,10 @@ export function CategoryForm({ category = null, onSave, onCancel }) {
           />
           
           <FormComponents.Input
-            label="Slug (URL identifier)*"
+            label="Slug (URL identifier)"
             name="slug"
             value={formData.slug}
             onChange={handleInputChange}
-            required
             helperText="Auto-generated from name if left blank"
           />
           
@@ -276,10 +289,21 @@ export function CategoryForm({ category = null, onSave, onCancel }) {
         
         <div className="form-column">
           <h3>Category Image</h3>
-          <div className="image-upload-area">
+          <div
+            className="image-upload-area"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer?.files?.[0]) handleImageUpload(e.dataTransfer.files[0]);
+            }}
+          >
             {imagePreview ? (
               <div className="image-preview">
-                <img src={imagePreview.url} alt={imagePreview.alt || "Category image"} />
+                <img
+                  src={imagePreview.url}
+                  alt={imagePreview.alt || "Category image"}
+                  onError={(e) => { e.currentTarget.style.opacity = "0.25"; }}
+                />
                 <button 
                   type="button" 
                   onClick={removeImage}

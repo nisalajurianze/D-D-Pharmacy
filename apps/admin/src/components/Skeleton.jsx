@@ -31,14 +31,23 @@ export function Skeleton({ type = "line", count = 1, className = "" }) {
   if (count > 1) {
     return (
       <>
-        {Array.from({ length: count }).map((_, i) => (
-          <span key={i}>{renderSkeleton()}</span>
-        ))}
+        {Array.from({ length: count }).map((_, i) => {
+          if (type === "table-row") {
+            return (
+              <tr key={i}>
+                {Array.from({ length: 6 }).map((__, colIdx) => (
+                  <td key={colIdx}><div className="skeleton-line" /></td>
+                ))}
+              </tr>
+            );
+          }
+          return <span key={i}>{renderSkeleton()}</span>;
+        })}
       </>
     );
   }
 
-  return renderSkeleton;
+  return renderSkeleton();
 }
 
 export function TableSkeleton({ rows = 4, columns = 6 }) {

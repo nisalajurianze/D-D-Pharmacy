@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext.jsx";
 import { cloudinaryThumb } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 import PharmacyIcon from "./PharmacyIcon.jsx";
 
 export function ProductCard({ product, isFeatured = false }) {
@@ -12,26 +13,59 @@ export function ProductCard({ product, isFeatured = false }) {
   const imageSmall = cloudinaryThumb(rawImage, 320);
   const imageLarge = cloudinaryThumb(rawImage, 720);
   const [imageState, setImageState] = useState(hasProductImage ? "loading" : "fallback");
-  const disabled = product.stockStatus === "Out of Stock";
+  const [justAdded, setJustAdded] = useState(false);
+  const defaultVariant = product.variants?.length
+    ? product.variants.find((v) => v.stockStatus !== "Out of Stock") || product.variants[0]
+    : null;
+  const effectivePrice = defaultVariant?.price ?? product.price;
+  const effectiveCompareAt = defaultVariant?.compareAtPrice ?? product.compareAtPrice;
+  const effectiveStockStatus = defaultVariant?.stockStatus ?? product.stockStatus;
+  const disabled = effectiveStockStatus === "Out of Stock";
   const productHref = `/products/${product.slug || product._id}`;
   const fallbackLabel = product.category?.name || product.brand || "Premium Pharmacy";
   const createdAtTime = product.createdAt ? new Date(product.createdAt).getTime() : 0;
   const isNewArrival = Number.isFinite(createdAtTime) && Date.now() - createdAtTime <= 1000 * 60 * 60 * 24 * 30;
+  const discountPercent = effectiveCompareAt && effectiveCompareAt > effectivePrice
+    ? Math.round(((effectiveCompareAt - effectivePrice) / effectiveCompareAt) * 100)
+    : 0;
 
   useEffect(() => {
     setImageState(hasProductImage ? "loading" : "fallback");
   }, [hasProductImage, rawImage]);
 
+  const handleAdd = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    const itemToAdd = defaultVariant
+      ? {
+          ...product,
+          price: defaultVariant.price,
+          compareAtPrice: defaultVariant.compareAtPrice,
+          stockStatus: defaultVariant.stockStatus,
+          selectedVariant: defaultVariant
+        }
+      : product;
+    addItem(itemToAdd);
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1200);
+  };
+
   return (
     <article className={`product-card ${isFeatured ? "featured-card-large" : ""}`}>
-      <div className="product-image-container" style={{ position: "relative" }}>
+      <div className="product-image-container">
         <Link className={`product-image image-state-${imageState}`} to={productHref}>
-          {(product.discountBadge || product.isSpecialOffer || isNewArrival) && (
+          {(product.discountBadge || product.isSpecialOffer || isNewArrival || discountPercent > 0) && (
             <div className="product-badge-stack">
+              {discountPercent > 0 && <span className="product-badge savings" style={{ background: "var(--red, #ef4444)", color: "#fff", fontWeight: 800 }}>{discountPercent}% OFF</span>}
               {product.discountBadge && <span className="product-badge"><PharmacyIcon name="tag" size={14} className="badge-icon" />{product.discountBadge}</span>}
               {product.isSpecialOffer && <span className="product-badge accent"><PharmacyIcon name="award" size={14} className="badge-icon accent" />Offer</span>}
               {isNewArrival && <span className="product-badge fresh"><PharmacyIcon name="award" size={14} className="badge-icon fresh" />New</span>}
             </div>
+          )}
+          {product.isPrescriptionRequired && (
+            <span className="rx-required-indicator" title="Doctor prescription required" style={{ position: "absolute", top: "10px", right: "10px", background: "#0e2b40", color: "#38bdf8", border: "1px solid #0284c7", borderRadius: "6px", fontSize: "0.72rem", fontWeight: 900, padding: "2px 7px", letterSpacing: "0.5px", zIndex: 3 }}>
+              Rx
+            </span>
           )}
           <div className="product-image-fallback" aria-hidden="true">
             <span>+</span>
@@ -55,8 +89,8 @@ export function ProductCard({ product, isFeatured = false }) {
           <Link className="button ghost" to={productHref}>
             <PharmacyIcon name="search" size={16} /> Quick View
           </Link>
-          <button className="button primary quick-add-overlay" type="button" disabled={disabled} onClick={() => addItem(product)}>
-            <PharmacyIcon name="shopping-bag" size={16} /> Quick Add
+          <button className="button primary quick-add-overlay" type="button" disabled={disabled} onClick={handleAdd}>
+            <PharmacyIcon name={justAdded ? "check" : "shopping-bag"} size={16} /> {justAdded ? "Added ✓" : "Quick Add"}
           </button>
         </div>
       </div>
@@ -66,10 +100,17 @@ export function ProductCard({ product, isFeatured = false }) {
         </span>
         <h3>{product.name}</h3>
         <p className="category-name">{product.category?.name}</p>
+        {product.ratingAverage > 0 && (
+          <div className="product-card-rating" style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "0.78rem", color: "var(--muted)", margin: "3px 0 6px 0" }}>
+            <span style={{ color: "var(--gold)", fontSize: "0.85rem" }}>★</span>
+            <span style={{ fontWeight: 700, color: "var(--ink)" }}>{product.ratingAverage.toFixed(1)}</span>
+            {product.ratingCount ? <span>({product.ratingCount})</span> : null}
+          </div>
+        )}
         <div className="price-row">
-          <strong>Rs. {product.price?.toLocaleString()}</strong>
-          {product.compareAtPrice && (
-            <s>Rs. {product.compareAtPrice.toLocaleString()}</s>
+          <strong>{formatCurrency(effectivePrice)}</strong>
+          {effectiveCompareAt && (
+            <s>{formatCurrency(effectiveCompareAt)}</s>
           )}
         </div>
         <div className="card-actions">
@@ -77,13 +118,14 @@ export function ProductCard({ product, isFeatured = false }) {
             View Details
           </Link>
           <button 
-            className="button icon-text" 
+            className={`button icon-text ${justAdded ? "added-active" : ""}`}
             type="button" 
             disabled={disabled} 
-            onClick={() => addItem(product)}
+            onClick={handleAdd}
+            style={justAdded ? { background: "var(--green, #22c55e)", color: "#fff", borderColor: "var(--green, #22c55e)" } : undefined}
           >
-            <PharmacyIcon name="shopping-bag" size={16} />
-            Add
+            <PharmacyIcon name={justAdded ? "check" : "shopping-bag"} size={16} />
+            {justAdded ? "Added ✓" : "Add"}
           </button>
         </div>
       </div>

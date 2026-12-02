@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { api } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 
 export function OrderLookup() {
   const [form, setForm] = useState({ email: "", orderNumber: "" });
@@ -41,7 +42,7 @@ export function OrderLookup() {
           <span className="eyebrow">{order.orderNumber}</span>
           <h2>{order.status}</h2>
           <p>Payment: {order.payment?.method} - {order.payment?.status}</p>
-          <p>Total: Rs. {Number(order.total || 0).toLocaleString()}</p>
+          <p>Total: {formatCurrency(Number(order.total || 0))}</p>
           <p>{order.fulfillmentMethod === "Delivery" ? order.delivery?.address : order.pickup?.personName}</p>
         </article>
       )}

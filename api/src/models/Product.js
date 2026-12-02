@@ -61,6 +61,16 @@ const productSchema = new mongoose.Schema(
     expiryDate: Date,
     batchNumber: { type: String, trim: true, maxlength: 120 },
     isPrescriptionRequired: { type: Boolean, default: false },
+    medicineClassification: {
+      type: String,
+      enum: ["OTC", "Pharmacy-Only", "Prescription", "Controlled"],
+      default: "OTC"
+    },
+    maxFulfillmentQuantity: {
+      type: Number,
+      default: 99,
+      min: 1
+    },
     isVisible: { type: Boolean, default: true },
     isFeatured: { type: Boolean, default: false },
     isBestSelling: { type: Boolean, default: false },

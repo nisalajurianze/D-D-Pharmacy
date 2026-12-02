@@ -8,6 +8,7 @@ export const ProductQuestionDetail = () => {
   const navigate = useNavigate();
   const [question, setQuestion] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [answer, setAnswer] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
@@ -28,6 +29,8 @@ export const ProductQuestionDetail = () => {
   }
 
   async function submitAnswer(status) {
+    if (saving || !answer.trim()) return;
+    setSaving(true);
     try {
       setStatusMessage("");
       const data = await api(`/admin/product-questions/${id}`, {
@@ -38,10 +41,13 @@ export const ProductQuestionDetail = () => {
       setStatusMessage("Answer saved.");
     } catch (err) {
       setStatusMessage(err.message || "Unable to save answer.");
-    }
+    } finally { setSaving(false); }
   }
 
   async function toggleHidden(status) {
+    if (saving) return;
+    if (status === "Deleted" && !window.confirm("Delete this product question?")) return;
+    setSaving(true);
     try {
       setStatusMessage("");
       const data = await api(`/admin/product-questions/${id}`, {
@@ -51,7 +57,7 @@ export const ProductQuestionDetail = () => {
       setQuestion(data);
     } catch (err) {
       setStatusMessage(err.message || "Unable to update question status.");
-    }
+    } finally { setSaving(false); }
   }
 
   if (loading) return (
@@ -116,12 +122,12 @@ export const ProductQuestionDetail = () => {
           <h3>Your Response</h3>
           <label className="wide">Answer to customer<textarea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Write a helpful response. Keep it simple and always note when a pharmacist review is required." rows={8} /></label>
           <div className="form-actions">
-            <button className="button primary" disabled={!answer.trim()} onClick={() => submitAnswer("Answered")}><Check size={15} /> Save &amp; Publish Answer</button>
-            <button className="button ghost" onClick={() => toggleHidden("Hidden")}>Hide</button>
+            <button className="button primary" disabled={saving || !answer.trim()} onClick={() => submitAnswer("Answered")}><Check size={15} /> {saving ? "Saving…" : "Save & Publish Answer"}</button>
+            <button className="button ghost" disabled={saving} onClick={() => toggleHidden("Hidden")}>Hide</button>
           </div>
           <div className="status-actions">
-            {["Open", "Answered", "Hidden"].map((s) => (
-              <button key={s} className={`button ghost small ${question.status === s ? "active-status" : ""}`} onClick={() => toggleHidden(s)}>{s}</button>
+            {["Open", "Answered", "Hidden", "Deleted"].map((s) => (
+              <button key={s} className={`button ghost small ${question.status === s ? "active-status" : ""}`} disabled={saving} onClick={() => toggleHidden(s)}>{s}</button>
             ))}
           </div>
         </div>

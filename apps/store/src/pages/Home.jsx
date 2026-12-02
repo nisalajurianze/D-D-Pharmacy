@@ -338,7 +338,14 @@ export function Home() {
           <div className="category-grid">
             {products.categories.map((category) => (
               <Link className="category-tile" to={`/shop?category=${category._id}`} key={category._id}>
-                {category.image?.url && <img src={category.image.url} alt={category.name} loading="lazy" />}
+                {category.image?.url && (
+                  <img
+                    src={category.image.url}
+                    alt={category.name}
+                    loading="lazy"
+                    onError={(e) => { e.currentTarget.style.display = "none"; }}
+                  />
+                )}
                 <strong>{category.name}</strong>
                 <small>{category.section || "Shop now"}</small>
               </Link>
@@ -396,11 +403,18 @@ export function Home() {
           </div>
           <div className="article-grid">
             {products.tips.map((tip) => (
-              <article className="article-card" key={tip._id}>
-                {tip.image?.url && <img src={tip.image.url} alt="" loading="lazy" />}
+              <Link className="article-card" key={tip._id} to="/health-tips" style={{ textDecoration: "none", color: "inherit" }}>
+                {tip.image?.url && (
+                  <img
+                    src={tip.image.url}
+                    alt={tip.title || ""}
+                    loading="lazy"
+                    onError={(e) => { e.currentTarget.style.display = "none"; }}
+                  />
+                )}
                 <h3>{tip.title}</h3>
                 <p>{tip.excerpt}</p>
-              </article>
+              </Link>
             ))}
           </div>
         </section>

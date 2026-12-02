@@ -11,10 +11,22 @@ const GLOBAL_BLOCKED_FIELDS = [
   "refreshTokenHash", "createdAt"
 ];
 
-function sanitizeBody(body, blockedFields = []) {
-  const sanitized = { ...body };
-  for (const field of [...GLOBAL_BLOCKED_FIELDS, ...blockedFields]) {
-    delete sanitized[field];
+function sanitizeBody(body, Model, blockedFields = []) {
+  const sanitized = {};
+  const globalBlocked = new Set(GLOBAL_BLOCKED_FIELDS);
+  const localBlocked = new Set(blockedFields);
+
+  for (const key of Object.keys(body || {})) {
+    const rootField = key.split(".")[0];
+    if (globalBlocked.has(key) || globalBlocked.has(rootField) || localBlocked.has(key) || localBlocked.has(rootField)) continue;
+
+    // Verify key matches a schema path or a prefix of a nested schema path
+    const isSchemaPath = !!Model.schema.paths[key];
+    const isNestedPrefix = Object.keys(Model.schema.paths).some((path) => path.startsWith(key + "."));
+
+    if (isSchemaPath || isNestedPrefix) {
+      sanitized[key] = body[key];
+    }
   }
   return sanitized;
 }
@@ -75,7 +87,8 @@ export function createCrudController(Model, options = {}) {
 
     create: asyncHandler(async (req, res) => {
       const doc = await mutate(async () => {
-        const createdDoc = await Model.create(withActorFields(sanitizeBody(req.body, blockedFields), createActorFields, req.user));
+        const sanitized = sanitizeBody(req.body, Model, blockedFields);
+        const createdDoc = await Model.create(withActorFields(sanitized, createActorFields, req.user));
         try {
           if (afterCreate) await afterCreate(createdDoc, req);
         } catch (error) {
@@ -84,17 +97,21 @@ export function createCrudController(Model, options = {}) {
         }
         return createdDoc;
       });
-      cache.invalidatePattern("/products");
-      cache.invalidatePattern("/settings");
-      cache.invalidatePattern("/home");
-      cache.invalidatePattern("/dashboard");
+      await Promise.all([
+        cache.invalidatePattern("/products"),
+        cache.invalidatePattern("/settings"),
+        cache.invalidatePattern("/home"),
+        cache.invalidatePattern("/dashboard"),
+        cache.invalidatePattern("/analytics"),
+        cache.invalidatePattern("/search")
+      ]);
       await populateDocument(doc);
       res.status(201).json({ success: true, data: doc });
     }),
 
     update: asyncHandler(async (req, res) => {
       const doc = await mutate(async () => {
-        const sanitized = sanitizeBody(req.body, blockedFields);
+        const sanitized = sanitizeBody(req.body, Model, blockedFields);
         if (Object.keys(sanitized).length === 0) throw new ApiError(400, "No editable fields provided");
         const update = withActorFields(sanitized, updateActorFields, req.user);
         let previousDoc;
@@ -114,10 +131,14 @@ export function createCrudController(Model, options = {}) {
         if (afterUpdate) await afterUpdate(updatedDoc, req, previousDoc);
         return updatedDoc;
       });
-      cache.invalidatePattern("/products");
-      cache.invalidatePattern("/settings");
-      cache.invalidatePattern("/home");
-      cache.invalidatePattern("/dashboard");
+      await Promise.all([
+        cache.invalidatePattern("/products"),
+        cache.invalidatePattern("/settings"),
+        cache.invalidatePattern("/home"),
+        cache.invalidatePattern("/dashboard"),
+        cache.invalidatePattern("/analytics"),
+        cache.invalidatePattern("/search")
+      ]);
       await populateDocument(doc);
       res.json({ success: true, data: doc });
     }),
@@ -129,10 +150,14 @@ export function createCrudController(Model, options = {}) {
         if (beforeRemove) await beforeRemove(doc, req);
         await doc.deleteOne();
       });
-      cache.invalidatePattern("/products");
-      cache.invalidatePattern("/settings");
-      cache.invalidatePattern("/home");
-      cache.invalidatePattern("/dashboard");
+      await Promise.all([
+        cache.invalidatePattern("/products"),
+        cache.invalidatePattern("/settings"),
+        cache.invalidatePattern("/home"),
+        cache.invalidatePattern("/dashboard"),
+        cache.invalidatePattern("/analytics"),
+        cache.invalidatePattern("/search")
+      ]);
       res.json({ success: true, data: { id: req.params.id } });
     })
   };

@@ -27,6 +27,7 @@ export function RoleManagementPage() {
   const [drawerMode, setDrawerMode] = useState("view"); // view | edit | create
   const [form, setForm] = useState({ name: "", description: "", status: "Active", permissions: [] });
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [formSuccess, setFormSuccess] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
@@ -86,9 +87,11 @@ export function RoleManagementPage() {
   }
 
   async function handleSave() {
+    if (saving) return;
     setFormError("");
     setFormSuccess("");
     if (!form.name.trim()) { setFormError("Role name is required."); return; }
+    setSaving(true);
     try {
       if (drawerMode === "create") {
         await api("/admin/roles", {
@@ -106,9 +109,12 @@ export function RoleManagementPage() {
         addToast?.("Role updated successfully!", "success");
       }
       loadRoles();
+      setDrawerOpen(false);
     } catch (err) {
       setFormError(err.message || "Save failed.");
       addToast?.(err.message || "Save failed.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 

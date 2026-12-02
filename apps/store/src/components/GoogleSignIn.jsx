@@ -36,7 +36,7 @@ export function GoogleSignIn({ onCredential, label = "Continue with Google" }) {
   }, [clientId, ready, onCredential]);
 
   if (!clientId) {
-    return <div className="safe-note">Google sign-in is ready. Add VITE_GOOGLE_CLIENT_ID to enable the live button.</div>;
+    return null;
   }
 
   return (

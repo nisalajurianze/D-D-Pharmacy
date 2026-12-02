@@ -5,8 +5,8 @@ import { ModalDrawer } from "./ModalDrawer.jsx";
 import { showToast } from "./ToastProvider.jsx";
 import { Plus, Trash2, X } from "lucide-react";
 
-export function ProductForm({ product = null, onSave, onCancel }) {
-  const [formData, setFormData] = useState({
+function emptyProductForm() {
+  return {
     name: "",
     slug: "",
     brand: "",
@@ -25,6 +25,7 @@ export function ProductForm({ product = null, onSave, onCancel }) {
     lowStockThreshold: "5",
     expiryDate: "",
     batchNumber: "",
+    medicineClassification: "OTC",
     isPrescriptionRequired: false,
     isVisible: true,
     isFeatured: false,
@@ -33,7 +34,11 @@ export function ProductForm({ product = null, onSave, onCancel }) {
     frequentlyBoughtTogether: [],
     variants: [],
     images: []
-  });
+  };
+}
+
+export function ProductForm({ product = null, onSave, onCancel }) {
+  const [formData, setFormData] = useState(emptyProductForm);
 
   const [categories, setCategories] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -43,9 +48,10 @@ export function ProductForm({ product = null, onSave, onCancel }) {
   const [imagePreview, setImagePreview] = useState([]);
 
   useEffect(() => {
+    const defaults = emptyProductForm();
     if (product) {
       setFormData({
-        ...formData,
+        ...defaults,
         name: product.name || "",
         slug: product.slug || "",
         brand: product.brand || "",
@@ -56,7 +62,7 @@ export function ProductForm({ product = null, onSave, onCancel }) {
         tags: product.tags?.join(", ") || "",
         keywords: product.keywords?.join(", ") || "",
         description: product.description || "",
-        safeNotes: product.safeNotes || formData.safeNotes,
+        safeNotes: product.safeNotes || defaults.safeNotes,
         price: product.price?.toString() || "",
         compareAtPrice: product.compareAtPrice?.toString() || "",
         discountBadge: product.discountBadge || "",
@@ -64,6 +70,7 @@ export function ProductForm({ product = null, onSave, onCancel }) {
         lowStockThreshold: product.lowStockThreshold?.toString() || "5",
         expiryDate: product.expiryDate ? new Date(product.expiryDate).toISOString().split('T')[0] : "",
         batchNumber: product.batchNumber || "",
+        medicineClassification: product.medicineClassification || (product.isPrescriptionRequired ? "Prescription" : "OTC"),
         isPrescriptionRequired: product.isPrescriptionRequired ?? false,
         isVisible: product.isVisible ?? true,
         isFeatured: product.isFeatured ?? false,
@@ -80,6 +87,9 @@ export function ProductForm({ product = null, onSave, onCancel }) {
         publicId: img.publicId,
         alt: img.alt || ""
       })));
+    } else {
+      setFormData(defaults);
+      setImagePreview([]);
     }
     
     // Load categories and suppliers
@@ -207,28 +217,34 @@ export function ProductForm({ product = null, onSave, onCancel }) {
     
     try {
       // Prepare product data
+      const isEditing = Boolean(product && product._id);
       const productData = {
         ...formData,
         price: parseFloat(formData.price) || 0,
-        compareAtPrice: formData.compareAtPrice ? parseFloat(formData.compareAtPrice) : undefined,
+        compareAtPrice: formData.compareAtPrice !== "" ? parseFloat(formData.compareAtPrice) : (isEditing ? null : undefined),
         stockQuantity: parseInt(formData.stockQuantity) || 0,
         lowStockThreshold: parseInt(formData.lowStockThreshold) || 5,
+        expiryDate: formData.expiryDate ? formData.expiryDate : (isEditing ? null : undefined),
+        supplier: formData.supplier ? formData.supplier : (isEditing ? null : undefined),
         tags: formData.tags.split(",").map(tag => tag.trim()).filter(tag => tag.length > 0),
         keywords: formData.keywords.split(",").map(keyword => keyword.trim()).filter(keyword => keyword.length > 0),
         variants: formData.variants.map((variant) => ({
           ...variant,
           price: parseFloat(variant.price) || 0,
-          compareAtPrice: variant.compareAtPrice ? parseFloat(variant.compareAtPrice) : undefined,
+          compareAtPrice: variant.compareAtPrice !== "" && variant.compareAtPrice != null ? parseFloat(variant.compareAtPrice) : null,
           stockQuantity: parseInt(variant.stockQuantity) || 0
         }))
       };
-      
-      // Remove empty values
-      Object.keys(productData).forEach(key => {
-        if (productData[key] === "" || productData[key] === null || productData[key] === undefined) {
-          delete productData[key];
-        }
-      });
+
+      if (!isEditing) {
+        Object.keys(productData).forEach((key) => {
+          if (productData[key] === "" || productData[key] === null || productData[key] === undefined) {
+            delete productData[key];
+          }
+        });
+      } else if (!productData.slug) {
+        delete productData.slug;
+      }
       
       let result;
       if (product && product._id) {
@@ -257,7 +273,7 @@ export function ProductForm({ product = null, onSave, onCancel }) {
   };
 
   return (
-    <ModalDrawer isOpen={true} onClose={onCancel} size="xl">
+    <ModalDrawer isOpen={true} onClose={onCancel} title={product ? `Edit ${product.name || "Product"}` : "Add New Product"} size="xl">
       <form onSubmit={handleSubmit} className="form-grid">
         <div className="form-column">
           <h3>Product Information</h3>
@@ -271,11 +287,10 @@ export function ProductForm({ product = null, onSave, onCancel }) {
           />
           
           <FormComponents.Input
-            label="Slug (URL identifier)*"
+            label="Slug (URL identifier)"
             name="slug"
             value={formData.slug}
             onChange={handleInputChange}
-            required
             helperText="Auto-generated from name if left blank"
           />
           
@@ -311,7 +326,28 @@ export function ProductForm({ product = null, onSave, onCancel }) {
               label: cat.name 
             }))}
             required
-            placeholder="Select category"
+            includePlaceholder
+          />
+
+          <FormComponents.Select
+            label="Medicine Classification (NMRA)"
+            name="medicineClassification"
+            value={formData.medicineClassification || "OTC"}
+            onChange={(e) => {
+              const val = e.target.value;
+              setFormData((prev) => ({
+                ...prev,
+                medicineClassification: val,
+                isPrescriptionRequired: ["Prescription", "Controlled"].includes(val)
+              }));
+            }}
+            options={[
+              { value: "OTC", label: "OTC (Over-The-Counter)" },
+              { value: "Pharmacy-Only", label: "Pharmacy-Only (Behind the counter)" },
+              { value: "Prescription", label: "Prescription (Rx Doctor Note Required)" },
+              { value: "Controlled", label: "Controlled (Dangerous / Scheduled Drug)" }
+            ]}
+            helperText="Regulates Rx upload requirement and clinical safety checks"
           />
           
           <FormComponents.Select
@@ -323,7 +359,7 @@ export function ProductForm({ product = null, onSave, onCancel }) {
               value: sup._id, 
               label: sup.name 
             }))}
-            placeholder="Select supplier (optional)"
+            includePlaceholder
           />
           
           <FormComponents.Textarea
@@ -472,7 +508,7 @@ export function ProductForm({ product = null, onSave, onCancel }) {
         </div>
         
         <div className="form-column-full">
-          <div className="form-actions" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <div className="form-actions form-actions-split">
             <div>
               <h3>Sellable Packs &amp; Variants</h3>
               <p className="text-muted">Optional pack sizes or formulations with their own SKU, barcode, price, and stock.</p>
@@ -520,7 +556,14 @@ export function ProductForm({ product = null, onSave, onCancel }) {
 
         <div className="form-column-full">
           <h3>Product Images</h3>
-          <div className="image-upload-area">
+          <div
+            className="image-upload-area"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer?.files?.length) handleImageUpload(e.dataTransfer.files);
+            }}
+          >
             <div className="image-upload-instructions">
               <p>Drag & drop images here or click to browse</p>
               <p>Supported formats: JPG, PNG, WEBP (policy-controlled size limit)</p>
@@ -535,8 +578,12 @@ export function ProductForm({ product = null, onSave, onCancel }) {
             <div className="image-preview-grid">
               {imagePreview.length > 0 ? (
                 imagePreview.map((img, index) => (
-                  <div key={index} className="image-preview-item">
-                    <img src={img.url} alt={img.alt || `Product image ${index + 1}`} />
+                  <div key={img.publicId || img.url || index} className="image-preview-item">
+                    <img
+                      src={img.url}
+                      alt={img.alt || `Product image ${index + 1}`}
+                      onError={(e) => { e.currentTarget.style.opacity = "0.25"; }}
+                    />
                     <div className="image-overlay">
                       <button 
                         type="button" 

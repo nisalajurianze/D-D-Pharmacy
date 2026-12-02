@@ -5,6 +5,7 @@ import { api, uploadFile } from "../lib/api.js";
 import { useToast } from "../context/ToastContext.jsx";
 import { useCart } from "../context/CartContext.jsx";
 import { DEFAULT_UPLOAD_POLICY, getUploadPolicy, uploadValidationError } from "../lib/uploadPolicy.js";
+import { formatCurrency } from "../lib/formatters.js";
 
 export function OrderDetails() {
   const { id } = useParams();
@@ -37,7 +38,7 @@ export function OrderDetails() {
 
   async function downloadInvoice() {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001/api";
+      const base = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
       const response = await fetch(`${base}/orders/${order._id}/invoice/download`, {
         credentials: "include"
       });
@@ -150,17 +151,22 @@ export function OrderDetails() {
         <div className="cart-items">
           {order.items?.map((item) => (
             <article className="cart-item" key={item._id}>
-              <img
-                src={item.image || "/placeholder.jpg"}
-                alt=""
-                onError={(event) => {
-                  event.currentTarget.src = "/placeholder.jpg";
-                }}
-              />
-              <div>
+              <div className="cart-item-thumb">
+                <img
+                  src={item.image || "/placeholder.jpg"}
+                  alt={item.name}
+                  onError={(event) => {
+                    event.currentTarget.src = "/placeholder.jpg";
+                  }}
+                />
+              </div>
+              <div className="cart-item-details">
                 <strong>{item.name}</strong>
-                <span>Quantity: {item.quantity}</span>
-                <b>Rs. {item.price.toLocaleString()}</b>
+                {item.variantLabel && <span className="chip outlined">{item.variantLabel}</span>}
+                <span>Quantity: {item.quantity} · {formatCurrency(item.price)}</span>
+              </div>
+              <div className="cart-item-actions">
+                <b>{formatCurrency((item.price || 0) * (item.quantity || 1))}</b>
               </div>
             </article>
           ))}
@@ -177,11 +183,19 @@ export function OrderDetails() {
           
           {verified ? (
             <div style={{ display: "grid", gap: "16px", marginBottom: "20px" }}>
-              <div className="qr-box" style={{ background: "var(--bg-2)", padding: "16px", borderRadius: "12px", display: "flex", flexDir: "row", alignItems: "center", gap: "12px", border: "1px solid var(--line)" }}>
+              <div className="qr-box" style={{ background: "var(--bg-2)", padding: "16px", borderRadius: "12px", display: "flex", flexDirection: "row", alignItems: "center", gap: "12px", border: "1px solid var(--line)" }}>
                 <QrCode size={44} style={{ color: "var(--ink)", flexShrink: 0 }} />
-                <span style={{ fontSize: "0.75rem", color: "var(--muted)", lineHeight: "1.4" }}>
-                  This invoice is QR-verified. Scan to confirm transaction authenticity.
-                </span>
+                <div style={{ fontSize: "0.78rem", color: "var(--muted)", lineHeight: "1.4" }}>
+                  <div>This invoice is QR-verified ({order.orderNumber}).</div>
+                  <a
+                    href={`${import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api"}/invoices/verify/${encodeURIComponent(order.orderNumber)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: "var(--accent)", fontWeight: 700 }}
+                  >
+                    Verify authenticity ↗
+                  </a>
+                </div>
               </div>
               <button className="button primary full" onClick={downloadInvoice} style={{ minHeight: "44px" }}>
                 <Download size={16} style={{ marginRight: "6px" }} /> Download Verified Bill (PDF)
@@ -233,7 +247,7 @@ export function OrderDetails() {
           </div>
           
           <div className="total-line summary-row" style={{ marginTop: "16px", paddingTop: "16px", borderTop: "1px solid var(--line)" }}>
-            Total <b>Rs. {order.total?.toLocaleString()}</b>
+            Total <b>{formatCurrency(order.total)}</b>
           </div>
           <button className="button ghost full" type="button" onClick={handleReorder} style={{ marginTop: "14px" }}>
             <ShoppingBag size={16} style={{ marginRight: "6px" }} /> Reorder Items
@@ -283,7 +297,7 @@ function OrderEditRequest({ order, message, fields, onMessage, onFields, onSubmi
               </button>
             ))}
           </div>
-          <textarea value={message} onChange={(event) => onMessage(event.target.value)} rows={3} maxLength={1000} placeholder="Describe the exact change you need before dispatch..." />
+          <textarea aria-label="Requested order changes" value={message} onChange={(event) => onMessage(event.target.value)} rows={3} maxLength={1000} placeholder="Describe the exact change you need before dispatch..." />
           <button className="button primary" type="button" disabled={submitting || !message.trim()} onClick={onSubmit}>
             {submitting ? "Sending..." : "Request edit"}
           </button>

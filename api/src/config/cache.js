@@ -156,21 +156,26 @@ class RedisClient {
     this.connecting = new Promise((resolve, reject) => {
       const isTls = this.url.protocol === "rediss:";
       const port = Number(this.url.port || (isTls ? 6380 : 6379));
-      const options = { host: this.url.hostname, port, timeout: REDIS_COMMAND_TIMEOUT_MS };
+      const options = { host: this.url.hostname, port };
       if (isTls) options.servername = this.url.hostname;
       const socket = isTls ? tls.connect(options) : net.connect(options);
+      const connectTimer = setTimeout(() => socket.destroy(new Error("Redis connect timed out")), REDIS_COMMAND_TIMEOUT_MS);
 
       socket.setNoDelay(true);
       socket.on("data", (chunk) => this.handleData(chunk));
-      socket.on("timeout", () => socket.destroy(new Error("Redis command timed out")));
-      const rejectInitialConnect = (error) => reject(error);
+      const rejectInitialConnect = (error) => {
+        clearTimeout(connectTimer);
+        reject(error);
+      };
       socket.once("error", rejectInitialConnect);
       socket.on("error", (error) => this.rejectPending(error));
       socket.on("close", () => {
+        clearTimeout(connectTimer);
         this.socket = null;
         this.rejectPending(new Error("Redis connection closed"));
       });
       socket.once("connect", async () => {
+        clearTimeout(connectTimer);
         socket.off("error", rejectInitialConnect);
         this.socket = socket;
         try {
@@ -266,6 +271,7 @@ function parseResponse(buffer, offset = 0) {
   }
   if (marker === "*") {
     const count = Number(line);
+    if (count === -1) return { value: null, offset: nextOffset };
     const values = [];
     let cursor = nextOffset;
     for (let index = 0; index < count; index += 1) {
@@ -303,7 +309,7 @@ export function cacheMiddleware(ttlMs = 60_000) {
 
     const originalJson = res.json.bind(res);
     res.json = (data) => {
-      if (data.success) cache.set(key, data, ttlMs);
+      if (data?.success) cache.set(key, data, ttlMs);
       return originalJson(data);
     };
     next();

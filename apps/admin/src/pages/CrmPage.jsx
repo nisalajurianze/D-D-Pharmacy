@@ -29,7 +29,8 @@ export function CrmPage({ section }) {
     event.preventDefault();
     setSending(true);
     try {
-      const data = await api("/admin/crm/segments/notify", { method: "POST", body: JSON.stringify(form) });
+      const payload = { ...form, link: form.link?.trim() || undefined };
+      const data = await api("/admin/crm/segments/notify", { method: "POST", body: JSON.stringify(payload) });
       addToast?.(`Promotion sent to ${data.recipients} ${data.segment} customers.`, "success");
     } catch (error) {
       addToast?.(error.message || "Unable to send CRM campaign.", "error");

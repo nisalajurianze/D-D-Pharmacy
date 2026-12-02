@@ -1,5 +1,8 @@
 # 🔍 Deep Analysis Report — Premium Pharmacy Platform
 
+> [!WARNING]
+> **DEPRECATED:** This document is outdated. Please refer to [FULL_PROJECT_DEEP_AUDIT_2026-07-16.md](file:///D:/Projects/D&D%20Pharmacy/docs/FULL_PROJECT_DEEP_AUDIT_2026-07-16.md) for the active, comprehensive source of truth regarding the platform audit and security hardening roadmap.
+
 > Full codebase analysis across **API (backend)**, **Store (customer frontend)**, and **Admin (dashboard frontend)**.
 
 ---

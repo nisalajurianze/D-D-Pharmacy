@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { api } from "../lib/api.js";
 import { EmptyState } from "../components/EmptyState.jsx";
 
@@ -6,6 +7,7 @@ export function HealthTips() {
   const [tips, setTips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTag, setActiveTag] = useState("all");
+  const [selectedTip, setSelectedTip] = useState(null);
 
   useEffect(() => {
     api("/health-tips?limit=60")
@@ -68,13 +70,53 @@ export function HealthTips() {
         <div className="article-grid">
           {filteredTips.map((tip) => (
             <article className="article-card" key={tip._id}>
-              {tip.image?.url && <img src={tip.image.url} alt="" loading="lazy" />}
+              {tip.image?.url && (
+                <img
+                  src={tip.image.url}
+                  alt={`${tip.title} health education`}
+                  loading="lazy"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                />
+              )}
               <small className="reading-time">{readingTime(tip)} min read</small>
               <h3>{tip.title}</h3>
               <p>{tip.excerpt}</p>
-              <div className="safe-note">For medical concerns, contact pharmacist/admin support.</div>
+              <button type="button" className="button ghost small" onClick={() => setSelectedTip(tip)} style={{ marginTop: "auto" }}>
+                Read Full Guide
+              </button>
             </article>
           ))}
+        </div>
+      )}
+      {selectedTip && (
+        <div className="modal-overlay active" onClick={() => setSelectedTip(null)} role="dialog" aria-modal="true" aria-label={selectedTip.title}>
+          <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "640px", maxHeight: "86vh", display: "flex", flexDirection: "column" }}>
+            <div className="modal-header">
+              <h3>{selectedTip.title}</h3>
+              <button type="button" className="modal-close" onClick={() => setSelectedTip(null)} aria-label="Close guide">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ overflowY: "auto" }}>
+              {selectedTip.image?.url && (
+                <img
+                  src={selectedTip.image.url}
+                  alt={selectedTip.title}
+                  style={{ width: "100%", maxHeight: "240px", objectFit: "cover", borderRadius: "14px", marginBottom: "14px" }}
+                  onError={(event) => { event.currentTarget.style.display = "none"; }}
+                />
+              )}
+              <p style={{ fontWeight: 600, color: "var(--ink)" }}>{selectedTip.excerpt}</p>
+              {selectedTip.body ? (
+                <div style={{ whiteSpace: "pre-line", color: "var(--muted)", lineHeight: 1.75 }}>{selectedTip.body}</div>
+              ) : null}
+              <div className="safe-note" style={{ marginTop: "16px" }}>
+                General educational guide only. Contact a qualified pharmacist or doctor for personal medical advice.
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </section>

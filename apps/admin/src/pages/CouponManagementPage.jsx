@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api.js";
+import { formatCurrency } from "../lib/formatters.js";
 import { Modal } from "../components/ModalDrawer.jsx";
 import { Plus, Wand2 } from "lucide-react";
 
@@ -18,6 +19,7 @@ export function CouponManagementPage() {
       applicableCategories: [],
     });
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [tableError, setTableError] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
@@ -71,7 +73,10 @@ export function CouponManagementPage() {
   }
 
   async function handleSave() {
+    if (saving) return;
     if (!form.code.trim()) { setFormError("Coupon code is required."); return; }
+    setSaving(true);
+    setFormError("");
     try {
       if (mode === "create") {
         await api("/admin/coupons", { method: "POST", body: JSON.stringify(form) });
@@ -83,6 +88,8 @@ export function CouponManagementPage() {
       setReloadKey((value) => value + 1);
     } catch (err) {
       setFormError(err.message || "Save failed.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -113,7 +120,7 @@ export function CouponManagementPage() {
 
       <div className="resource-toolbar">
         <div className="search-field">
-          <input placeholder="Search by coupon code…" value={query} onChange={e => setQuery(e.target.value)} />
+          <input aria-label="Search by coupon code" placeholder="Search by coupon code…" value={query} onChange={e => setQuery(e.target.value)} />
         </div>
         <button className="button primary" type="button" onClick={openCreate}>
           <Plus size={16} /> New coupon
@@ -135,8 +142,8 @@ export function CouponManagementPage() {
                 <tr key={c._id}>
                   <td data-label="Code"><strong>{c.code}</strong></td>
                   <td data-label="Type"><span className={`status-chip ${c.discountType === "percentage" ? "under-review" : ""}`}>{c.discountType}</span></td>
-                  <td data-label="Value">{c.discountType === "percentage" ? `${c.discountValue}%` : `Rs. ${c.discountValue}`}</td>
-                  <td data-label="Min">{c.minimumOrderAmount ? "Rs. " + c.minimumOrderAmount : "None"}</td>
+                  <td data-label="Value">{c.discountType === "percentage" ? `${c.discountValue}%` : `${formatCurrency(c.discountValue)}`}</td>
+                  <td data-label="Min">{c.minimumOrderAmount ? formatCurrency(c.minimumOrderAmount) : "None"}</td>
                   <td data-label="Expires">{expirationDate(c)}</td>
                   <td data-label="Usage">{c.usedCount || 0}{c.usageLimit ? ` / ${c.usageLimit}` : ""}</td>
                   <td data-label="Status"><span className={`status-chip ${c.active ? "active" : "cancelled"}`}>{c.active ? "Active" : "Inactive"}</span></td>

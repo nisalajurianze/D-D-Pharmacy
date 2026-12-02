@@ -10,6 +10,9 @@
     "build": "node --check src/server.js",
     "seed": "node src/scripts/seed.js",
     "indexes:create": "node src/scripts/createIndexes.js",
+    "db:migrate": "node src/scripts/runMigrations.js",
+    "db:drill": "node src/scripts/recoveryDrill.js",
+    "perf:budget": "node src/scripts/loadTest.js",
     "lint": "node --check src/server.js",
     "test": "node --test tests/**/*.test.js"
   },

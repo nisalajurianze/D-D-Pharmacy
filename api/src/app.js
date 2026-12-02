@@ -1,7 +1,6 @@
 import compression from "compression";
 import express from "express";
 import cookieParser from "cookie-parser";
-import morgan from "morgan";
 import { env } from "./config/env.js";
 import { authRoutes } from "./routes/authRoutes.js";
 import { publicRoutes } from "./routes/publicRoutes.js";
@@ -14,8 +13,11 @@ import { customerRoutes } from "./routes/customerRoutes.js";
 import { corsMiddleware, helmetMiddleware, publicRateLimiter, sanitizeMiddleware, stateChangingOriginGuard } from "./middleware/security.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { rewritePrivateAssetLinks } from "./services/privateAssetAccessService.js";
+import { requestLogger } from "./utils/logger.js";
 
 export const app = express();
+
+app.use(requestLogger);
 
 app.set("trust proxy", env.NODE_ENV === "test" ? false : 1);
 app.use(helmetMiddleware);
@@ -32,7 +34,6 @@ app.use((_req, res, next) => {
 });
 app.use(sanitizeMiddleware);
 app.use(stateChangingOriginGuard);
-if (env.NODE_ENV !== "test") app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
 
 app.get("/", (_req, res) => {
   res.json({ success: true, service: "Premium Pharmacy API", docs: "/api/health" });

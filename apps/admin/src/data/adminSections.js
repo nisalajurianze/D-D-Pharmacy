@@ -130,7 +130,7 @@ export const resourceEndpoint = {
   "branch-settings": "/admin/settings/branch",
   "delivery-settings": "/admin/settings/delivery",
   loyalty: "/admin/settings/loyalty",
-  footer: "/admin/content",
+  footer: "/admin/settings/branch",
   "advanced-settings": "/admin/settings/branch",
   roles: "/admin/roles",
   "manual-orders": "/orders/manual"

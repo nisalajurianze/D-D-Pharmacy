@@ -18,6 +18,7 @@ function cartKey(item) {
 export function CartProvider({ children }) {
   const [items, setItems] = useState(() => JSON.parse(localStorage.getItem("pharmacy-cart") || "[]"));
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const { showToast } = useToast();
   const { user } = useAuth();
   const isInitialMount = useRef(true);
@@ -32,31 +33,34 @@ export function CartProvider({ children }) {
   useEffect(() => {
     let active = true;
     if (user) {
-      apiClient("/customer/cart").then(res => {
+      apiClient("/customer/cart").then((res) => {
         if (!active) return;
-        if (res?.data?.items) {
-          // Optional: merge local items here if desired, but for now we just overwrite with server truth
-          // Or merge by keeping server truth and appending local ones that aren't on server
-          setItems(currentLocal => {
-            const serverItems = res.data.items;
+        const serverItems = Array.isArray(res?.items) ? res.items : Array.isArray(res?.data?.items) ? res.data.items : null;
+        if (serverItems) {
+          setItems((currentLocal) => {
             const merged = [...serverItems];
             const serverKeys = new Set(serverItems.map(cartKey));
-            
-            // Bring in local items that are not on the server
             for (const item of currentLocal) {
               if (!serverKeys.has(cartKey(item))) {
                 merged.push(item);
               }
             }
-            
-            skipNextSync.current = false; // We should sync the merged result
+            skipNextSync.current = false;
             return merged;
           });
-          if (res.data.couponCode) {
-            setAppliedCoupon(res.data.couponCode);
+          const rawCoupon = res?.couponCode ?? res?.data?.couponCode;
+          if (rawCoupon) {
+            if (typeof rawCoupon === "string") {
+              const approxSubtotal = serverItems.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
+              apiClient(`/orders/coupons/validate/${encodeURIComponent(rawCoupon)}?subtotal=${approxSubtotal}`)
+                .then((validated) => active && setAppliedCoupon(validated))
+                .catch(() => active && setAppliedCoupon(null));
+            } else {
+              setAppliedCoupon(rawCoupon);
+            }
           }
         }
-      }).catch(err => {
+      }).catch((err) => {
         console.error("Failed to fetch cart from server", err);
       });
     }
@@ -69,21 +73,22 @@ export function CartProvider({ children }) {
       isInitialMount.current = false;
       return;
     }
-    
+
     if (skipNextSync.current) {
       skipNextSync.current = false;
       return;
     }
 
     if (user) {
+      const couponString = typeof appliedCoupon === "string" ? appliedCoupon : appliedCoupon?.code || null;
       const timeoutId = setTimeout(() => {
         apiClient("/customer/cart", {
           method: "PUT",
-          body: JSON.stringify({ items, couponCode: appliedCoupon })
-        }).catch(err => {
+          body: JSON.stringify({ items, couponCode: couponString })
+        }).catch((err) => {
           console.error("Failed to sync cart to server", err);
         });
-      }, 500); // debounce
+      }, 500);
       return () => clearTimeout(timeoutId);
     }
   }, [items, appliedCoupon, user]);
@@ -93,6 +98,10 @@ export function CartProvider({ children }) {
       items,
       appliedCoupon,
       setAppliedCoupon,
+      cartDrawerOpen,
+      setCartDrawerOpen,
+      openCartDrawer: () => setCartDrawerOpen(true),
+      closeCartDrawer: () => setCartDrawerOpen(false),
       addItem(product, quantity = 1, options = {}) {
         if (requiresSafetyAcknowledgement(product) && !options.skipSafetyAcknowledgement) {
           const accepted = window.confirm(`Pharmacy safety acknowledgement\n\n${SAFETY_ACKNOWLEDGEMENT_TEXT}\n\nThis is not medical advice. Prescription and clinical questions are reviewed by pharmacy staff.`);
@@ -117,6 +126,9 @@ export function CartProvider({ children }) {
         if (!options.silent) {
           showToast(`${product.name} added to cart`, "success");
         }
+        if (options.openDrawer !== false) {
+          setCartDrawerOpen(true);
+        }
         return true;
       },
       updateQuantity(id, quantity) {
@@ -129,12 +141,15 @@ export function CartProvider({ children }) {
       clearCart() {
         setItems([]);
         setAppliedCoupon(null);
+        if (user) {
+          apiClient("/customer/cart", { method: "DELETE" }).catch(() => {});
+        }
       },
       getItemSubtotal(item) {
         return item.price * item.quantity;
       }
     }),
-    [items, appliedCoupon, showToast]
+    [items, appliedCoupon, cartDrawerOpen, showToast]
   );
 
   return <CartContext.Provider value={api}>{children}</CartContext.Provider>;

@@ -216,7 +216,7 @@ export function FloatingChatbot() {
           <div ref={messagesEndRef} />
         </div>
 
-        <div className="chatbot-quick-replies" style={{ display: "flex", gap: 8, padding: "10px 14px", overflowX: "auto" }}>
+        <div className="chatbot-quick-replies">
           {QUICK_REPLIES.map((reply) => (
             <button
               key={reply}
@@ -224,7 +224,6 @@ export function FloatingChatbot() {
               className="button ghost small"
               onClick={() => sendText(reply)}
               disabled={isTyping}
-              style={{ whiteSpace: "nowrap" }}
             >
               {reply}
             </button>

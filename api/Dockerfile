@@ -9,7 +9,7 @@ RUN apt-get update \
   && cp /tmp/mongodb-tools/bin/mongodump /tmp/mongodb-tools/bin/mongorestore /usr/local/bin/ \
   && rm -rf /var/lib/apt/lists/* /tmp/mongodb-tools /tmp/mongodb-tools.tgz
 COPY . .
-RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force
 RUN groupadd --gid 1001 appgroup && useradd --uid 1001 --gid appgroup --create-home appuser
 RUN mkdir -p /app/.cache && chown -R appuser:appgroup /app/.cache
 USER appuser

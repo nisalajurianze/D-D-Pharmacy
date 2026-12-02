@@ -1,4 +1,5 @@
 import { Router } from "express";
+import mongoSanitize from "express-mongo-sanitize";
 import { createUpload, uploadSchema } from "../controllers/uploadController.js";
 import { optionalAuthenticate } from "../middleware/auth.js";
 import { upload } from "../middleware/upload.js";
@@ -18,9 +19,12 @@ const customerUploadPurposes = new Set([
   "review_photo"
 ]);
 
-uploadRoutes.get("/private/:publicId", asyncHandler(streamPrivateAsset));
+uploadRoutes.get("/private/*", asyncHandler(streamPrivateAsset));
 
 function requireSafeUploadAccess(req, _res, next) {
+  if (req.body && typeof req.body === "object") {
+    mongoSanitize.sanitize(req.body, { replaceWith: "_" });
+  }
   const body = req.validated?.body || {};
   if (req.user) {
     if (req.user.role === "Customer" && (body.relatedModel || body.relatedId)) {

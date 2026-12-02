@@ -179,6 +179,39 @@ export const requestOrderEdit = asyncHandler(async (req, res) => {
   res.json({ success: true, data: order });
 });
 
+export const resolveOrderEditRequest = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id).populate("customer", "email name phone");
+  if (!order) throw new ApiError(404, "Order not found");
+  const editReq = order.customerEditRequests?.id(req.params.requestId);
+  if (!editReq) throw new ApiError(404, "Order edit request not found");
+
+  const { status, adminNote } = req.validated.body;
+  editReq.status = status;
+  editReq.reviewedBy = req.user._id;
+  editReq.reviewedAt = new Date();
+  if (adminNote !== undefined) editReq.adminNote = adminNote;
+  order.statusTimeline.push({
+    status: order.status,
+    note: `Edit request ${status.toLowerCase()}${adminNote ? `: ${adminNote}` : ""}`,
+    changedBy: req.user._id
+  });
+  await order.save();
+
+  if (order.customer) {
+    await createNotification({
+      recipient: order.customer._id,
+      type: "order_edit_request_resolved",
+      title: `Order edit request ${status.toLowerCase()}`,
+      message: `Your edit request for order ${order.orderNumber} was ${status.toLowerCase()}.${adminNote ? ` Note: ${adminNote}` : ""}`,
+      relatedModel: "Order",
+      relatedId: order._id,
+      email: order.customer.email
+    });
+  }
+
+  res.json({ success: true, data: order });
+});
+
 export const updateOrderStatus = asyncHandler(async (req, res) => {
   const order = await withProductionTransaction(() => applyOrderStatusUpdate(req));
 
@@ -244,8 +277,8 @@ async function applyOrderStatusUpdate(req) {
   if (adminNote) order.adminNotes.push({ note: adminNote, createdBy: req.user._id });
   order.statusTimeline.push({ status: order.status, note: timelineNote, changedBy: req.user._id });
 
-  // Handle loyalty points changes if status transitioned
-  if (oldStatus !== newStatus && order.customer) {
+  // Handle cancellation, coupons, and loyalty points on state transition
+  if (oldStatus !== newStatus) {
     if (newStatus === "Cancelled") {
       if (order.payment?.status === "Paid") {
         order.statusTimeline.push({
@@ -254,8 +287,7 @@ async function applyOrderStatusUpdate(req) {
           changedBy: req.user._id
         });
       }
-      // Refund redeemed points
-      if (order.loyaltyPointsRedeemed > 0) {
+      if (order.customer && order.loyaltyPointsRedeemed > 0) {
         await User.findByIdAndUpdate(order.customer._id, {
           $inc: { loyaltyPoints: order.loyaltyPointsRedeemed }
         });
@@ -266,25 +298,37 @@ async function applyOrderStatusUpdate(req) {
       if (order.payment?.status && !["Paid", "Refunded"].includes(order.payment.status)) {
         order.payment.status = "Cancelled";
       }
-    } else if (newStatus === "Completed" && oldStatus !== "Completed" && order.loyaltyPointsEarned <= 0) {
-      // Earn loyalty points
+    } else if (
+      newStatus === "Completed" &&
+      oldStatus !== "Completed" &&
+      order.customer &&
+      order.payment?.status === "Paid" &&
+      order.loyaltyPointsEarned <= 0
+    ) {
       const loyaltySetting = await LoyaltySetting.findOne({ key: "default" });
       if (loyaltySetting && loyaltySetting.enabled) {
-        const pointsEarned = Math.floor(order.total * (loyaltySetting.earnPointsPerCurrency || 0.05));
-      if (pointsEarned > 0) {
-        order.loyaltyPointsEarned = pointsEarned;
-        await User.findByIdAndUpdate(order.customer._id, {
-          $inc: { loyaltyPoints: pointsEarned }
-        });
-      }
-      const customerDoc = await User.findById(order.customer._id).select("referredBy referralRewardedAt");
-      if (customerDoc?.referredBy && !customerDoc.referralRewardedAt) {
-        await User.findByIdAndUpdate(customerDoc.referredBy, { $inc: { loyaltyPoints: 100 } });
-        customerDoc.referralRewardedAt = new Date();
-        await customerDoc.save();
+        const rate = loyaltySetting.earnPointsPerCurrency ?? 0.05;
+        const pointsEarned = Math.floor(order.total * rate);
+        if (pointsEarned > 0) {
+          order.loyaltyPointsEarned = pointsEarned;
+          await User.findByIdAndUpdate(order.customer._id, {
+            $inc: { loyaltyPoints: pointsEarned }
+          });
+        }
+        const claimedReferral = await User.findOneAndUpdate(
+          {
+            _id: order.customer._id,
+            referredBy: { $exists: true, $ne: null },
+            referralRewardedAt: { $exists: false }
+          },
+          { $set: { referralRewardedAt: new Date() } },
+          { new: false }
+        ).select("referredBy");
+        if (claimedReferral?.referredBy) {
+          await User.findByIdAndUpdate(claimedReferral.referredBy, { $inc: { loyaltyPoints: 100 } });
+        }
       }
     }
-  }
   }
 
   await order.save();

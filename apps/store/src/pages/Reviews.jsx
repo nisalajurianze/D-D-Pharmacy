@@ -4,11 +4,12 @@ import { api, cloudinaryThumb, uploadFile } from "../lib/api.js";
 
 export function Reviews() {
   const [reviews, setReviews] = useState([]);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [actionLoading, setActionLoading] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [rating, setRating] = useState(0);
-  const [hoveredStar, setHoveredStar] = useState(0);
   const [text, setText] = useState("");
   const [productId, setProductId] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -19,6 +20,7 @@ export function Reviews() {
 
   useEffect(() => {
     loadReviews();
+    api("/products?limit=100").then((res) => setProducts(res?.docs || [])).catch(() => setProducts([]));
   }, []);
 
   async function loadReviews() {
@@ -36,12 +38,13 @@ export function Reviews() {
 
   async function submitReview(e) {
     e.preventDefault();
-    if (!rating) return;
+    if (!rating || !productId || submitting) return;
+    setSubmitting(true);
     try {
       const photo = photoFile ? await uploadFile(photoFile, "review_photo", "private") : null;
       await api("/customer/reviews", {
         method: "POST",
-        body: JSON.stringify({ product: productId || undefined, rating, text: text.trim(), photoAssetIds: photo ? [photo.publicId] : [] })
+        body: JSON.stringify({ product: productId, rating, text: text.trim(), photoAssetIds: photo ? [photo.publicId] : [] })
       });
       setRating(0);
       setText("");
@@ -51,6 +54,8 @@ export function Reviews() {
       setStatusMessage("Review submitted for moderation.");
     } catch (err) {
       setStatusMessage(err.message || "Unable to submit review.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -97,6 +102,7 @@ export function Reviews() {
   }
 
   function StarRow({ value, interactive, setValue }) {
+    const [hovered, setHovered] = useState(0);
     return (
       <div className="star-row">
         {[1, 2, 3, 4, 5].map((n) => (
@@ -106,11 +112,11 @@ export function Reviews() {
             disabled={!interactive}
             className={interactive ? "star-btn" : "star-display"}
             onClick={() => interactive && setValue(n)}
-            onMouseEnter={() => interactive && setHoveredStar(n)}
-            onMouseLeave={() => interactive && setHoveredStar(0)}
+            onMouseEnter={() => interactive && setHovered(n)}
+            onMouseLeave={() => interactive && setHovered(0)}
             aria-label={`${n} star${n > 1 ? "s" : ""}`}
           >
-            <Star size={interactive ? 24 : 16} fill={n <= (hoveredStar || value) ? "currentColor" : "none"} />
+            <Star size={interactive ? 24 : 16} fill={n <= (interactive ? hovered || value : value) ? "currentColor" : "none"} />
           </button>
         ))}
       </div>
@@ -127,14 +133,21 @@ export function Reviews() {
       {statusMessage && <div className="safe-note" style={{ marginBottom: 16 }}>{statusMessage}</div>}
 
       <div className="list-toolbar">
-        <button className="button primary" onClick={() => setFormOpen(!formOpen)}>
+        <button className="button primary" type="button" onClick={() => setFormOpen(!formOpen)}>
           <Send size={15} /> Write a Review
         </button>
       </div>
 
       {formOpen && (
         <form className="form-card form-grid" onSubmit={submitReview} style={{marginBottom: "32px"}}>
-          <label>Product ID (optional)<input value={productId} onChange={(e) => setProductId(e.target.value)} placeholder="Paste product ID" /></label>
+          <label>Select Product
+            <select required value={productId} onChange={(e) => setProductId(e.target.value)}>
+              <option value="">Choose a product...</option>
+              {products.map((p) => (
+                <option key={p._id} value={p._id}>{p.name}</option>
+              ))}
+            </select>
+          </label>
           <label className="wide">Your rating<StarRow value={rating} interactive setValue={setRating} /></label>
           <label className="wide">Review<textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Share your experience with this product…" rows={4} /></label>
           <label className="review-photo-picker wide">
@@ -144,8 +157,10 @@ export function Reviews() {
           </label>
           <div className="safe-note wide">Reviews are subject to admin moderation before being published.</div>
           <div className="form-actions">
-            <button type="button" className="button ghost" onClick={() => setFormOpen(false)}>Cancel</button>
-            <button type="submit" className="button primary" disabled={!rating}>Submit Review</button>
+            <button type="button" className="button ghost" onClick={() => setFormOpen(false)} disabled={submitting}>Cancel</button>
+            <button type="submit" className="button primary" disabled={!rating || !productId || submitting}>
+              {submitting ? "Submitting..." : "Submit Review"}
+            </button>
           </div>
         </form>
       )}

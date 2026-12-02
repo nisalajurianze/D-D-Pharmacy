@@ -21,6 +21,7 @@ export function Complaints() {
   const [message, setMessage] = useState("");
   const [attachment, setAttachment] = useState(null);
   const [statusMessage, setStatusMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     api("/customer/complaints").then((data) => {
@@ -35,7 +36,8 @@ export function Complaints() {
 
   async function submitComplaint(e) {
     e.preventDefault();
-    if (!reason.trim()) return;
+    if (!reason.trim() || submitting) return;
+    setSubmitting(true);
     try {
       let attachmentData = attachment ? await api("/uploads", { method: "POST", body: await buildForm() }) : undefined;
       await api("/customer/complaints", {
@@ -52,6 +54,25 @@ export function Complaints() {
       setStatusMessage("Report submitted for admin review.");
     } catch (err) {
       setStatusMessage(err.message || "Unable to submit report.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function reopenComplaint(complaintId) {
+    setSubmitting(true);
+    try {
+      await api(`/customer/complaints/${complaintId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "Reopened" })
+      });
+      const data = await api("/customer/complaints");
+      setItems((data.docs || []).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+      setStatusMessage("Report reopened for further review.");
+    } catch (err) {
+      setStatusMessage(err.message || "Unable to reopen report.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -107,8 +128,10 @@ export function Complaints() {
             <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onFileChange} />
           </label>
           <div className="form-actions">
-            <button type="button" className="button ghost" onClick={() => setFormOpen(false)}>Cancel</button>
-            <button type="submit" className="button primary" disabled={!reason.trim()}>Submit Report</button>
+            <button type="button" className="button ghost" onClick={() => setFormOpen(false)} disabled={submitting}>Cancel</button>
+            <button type="submit" className="button primary" disabled={!reason.trim() || submitting}>
+              {submitting ? "Submitting..." : "Submit Report"}
+            </button>
           </div>
         </form>
       )}
@@ -134,13 +157,37 @@ export function Complaints() {
               </div>
               <p>{item.reason}</p>
               {item.message && <p className="complaint-msg">"{item.message}"</p>}
+              {item.adminReply && (
+                <div className="safe-note" style={{ margin: "10px 0" }}>
+                  <strong>Pharmacy response:</strong> {item.adminReply}
+                </div>
+              )}
               {item.attachment?.url && (
                 <a className="complaint-attachment" href={item.attachment.url} target="_blank" rel="noreferrer">
-                  <img src={cloudinaryThumb(item.attachment.url, 220)} alt="Complaint attachment" loading="lazy" />
+                  <img
+                    src={cloudinaryThumb(item.attachment.url, 220)}
+                    alt="Complaint attachment"
+                    loading="lazy"
+                    onError={(event) => {
+                      event.currentTarget.style.display = "none";
+                    }}
+                  />
                   <span>View attachment</span>
                 </a>
               )}
-              <small>{new Date(item.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</small>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "8px", gap: "10px" }}>
+                <small>{new Date(item.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</small>
+                {["Resolved", "Rejected"].includes(item.status) && (
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    disabled={submitting}
+                    onClick={() => reopenComplaint(item._id)}
+                  >
+                    Reopen
+                  </button>
+                )}
+              </div>
             </article>
           ))}
         </div>

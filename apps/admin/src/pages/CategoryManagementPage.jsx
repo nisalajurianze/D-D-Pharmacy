@@ -9,6 +9,7 @@ export function CategoryManagementPage() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -19,8 +20,11 @@ export function CategoryManagementPage() {
   const [draggingId, setDraggingId] = useState("");
 
   useEffect(() => {
-    loadCategories();
-  }, [searchQuery]);
+    const timer = window.setTimeout(() => {
+      loadCategories();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, statusFilter]);
 
   const loadCategories = async () => {
     setLoading(true);
@@ -28,7 +32,7 @@ export function CategoryManagementPage() {
       const params = new URLSearchParams();
       if (searchQuery) params.set("search", searchQuery);
       params.set("limit", "100");
-      params.set("status", "Active"); // Only show active categories by default
+      if (statusFilter) params.set("status", statusFilter);
       params.set("sort", "displayOrder name");
       
       const data = await api(`/admin/categories?${params.toString()}`);
@@ -146,8 +150,14 @@ export function CategoryManagementPage() {
             value={searchQuery}
             onChange={handleSearchChange}
             placeholder="Search categories by name, section..."
+            aria-label="Search categories by name or section"
           />
         </div>
+        <select aria-label="Filter categories by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="">All statuses</option>
+          <option value="Active">Active</option>
+          <option value="Hidden">Hidden</option>
+        </select>
         <button 
           className="button primary" 
           type="button" 

@@ -4,7 +4,7 @@ import { Modal, Drawer } from "../components/ModalDrawer.jsx";
 import { Plus, Flag, Clock, User, Check, Calendar } from "lucide-react";
 
 const CT = ["Order", "Prescription", "Product Question", "Complaint", "Customer Message", "General"];
-const ST = ["Assigned", "In Progress", "Completed", "Cancelled", "On Hold"];
+const ST = ["Assigned", "In Progress", "Waiting for Customer", "Resolved"];
 const PR = ["Low", "Normal", "High", "Urgent"];
 const RF = ["None", "Daily", "Weekly", "Monthly"];
 
@@ -45,6 +45,7 @@ export function TaskManagementPage() {
   const [mode, setMode] = useState("view"); // view | edit | create
   const [form, setForm] = useState(emptyTaskForm());
   const [assignableUsers, setAssignableUsers] = useState([]);
+  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
 
@@ -67,16 +68,11 @@ export function TaskManagementPage() {
 
   async function loadUsers() {
     try {
-      const role = encodeURIComponent("Pharmacist / Staff");
-      const d = await api(`/admin/users?limit=100&role=${role}`);
-      setAssignableUsers(d.docs || []);
+      const d = await api("/admin/users?limit=200");
+      const staff = (d.docs || []).filter((u) => ["Pharmacist / Staff", "Admin", "Super Admin"].includes(u.role));
+      setAssignableUsers(staff);
     } catch {
-      try {
-        const d = await api("/admin/users?limit=200");
-        setAssignableUsers(d.docs || []);
-      } catch {
-        setAssignableUsers([]);
-      }
+      setAssignableUsers([]);
     }
   }
 
@@ -123,8 +119,11 @@ export function TaskManagementPage() {
   }
 
   async function handleSave() {
+    if (saving) return;
     if (!form.title.trim()) { setFormError("Task title is required."); return; }
     if (!form.assignedTo.trim()) { setFormError("You must assign the task to a staff member."); return; }
+    setSaving(true);
+    setFormError("");
     try {
       const recurrenceEnabled = Boolean(form.recurrence?.enabled);
       const payload = {
@@ -147,8 +146,9 @@ export function TaskManagementPage() {
         setFormSuccess("Task updated.");
       }
       loadTasks();
-      setQuery(""); // reload to fetch fresh data
+      setModalOpen(false);
     } catch (err) { setFormError(err.message || "Save failed."); }
+    finally { setSaving(false); }
   }
 
   function priorityClass(p) {
@@ -159,7 +159,7 @@ export function TaskManagementPage() {
   }
 
   function assignedName(t) {
-    if (typeof t.assignedTo === "object") return t.assignedTo.name;
+    if (t.assignedTo && typeof t.assignedTo === "object") return t.assignedTo.name || "Unassigned";
     const u = assignableUsers.find(u => u._id === t.assignedTo);
     return u?.name || "Unassigned";
   }
@@ -177,9 +177,9 @@ export function TaskManagementPage() {
       </div>
 
       <div className="resource-toolbar">
-        <div className="search-field"><input placeholder="Search tasks…" value={query} onChange={e => setQuery(e.target.value)} /></div>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All statuses</option>{ST.map(s => <option key={s} value={s}>{s}</option>)}</select>
-        <select value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)}><option value="">All priorities</option>{PR.map(p => <option key={p} value={p}>{p}</option>)}</select>
+        <div className="search-field"><input aria-label="Search tasks" placeholder="Search tasks…" value={query} onChange={e => setQuery(e.target.value)} /></div>
+        <select aria-label="Filter tasks by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All statuses</option>{ST.map(s => <option key={s} value={s}>{s}</option>)}</select>
+        <select aria-label="Filter tasks by priority" value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)}><option value="">All priorities</option>{PR.map(p => <option key={p} value={p}>{p}</option>)}</select>
         <button className="button ghost" onClick={() => { setQuery(""); setStatusFilter(""); setPriorityFilter(""); }}>Reset</button>
         <button className="button primary" onClick={openCreate}><Plus size={16} /> New task</button>
       </div>

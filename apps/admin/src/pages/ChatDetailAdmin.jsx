@@ -9,6 +9,7 @@ export const ChatDetailAdmin = () => {
   const navigate = useNavigate();
   const [conversation, setConversation] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
   const [reply, setReply] = useState("");
   const [pendingAttachment, setPendingAttachment] = useState(null);
   const [typingLabel, setTypingLabel] = useState("");
@@ -36,6 +37,10 @@ export const ChatDetailAdmin = () => {
     const handleSeen = ({ conversationId }) => {
       if (conversationId === id) loadConversation({ silent: true });
     };
+    const handleConnect = () => {
+      socket.emit("chat:join", { conversationId: id });
+    };
+    socket.on("connect", handleConnect);
     socket.on("chat:updated", handleUpdated);
     socket.on("chat:typing", handleTyping);
     socket.on("chat:seen", handleSeen);
@@ -43,6 +48,7 @@ export const ChatDetailAdmin = () => {
     socket.emit("chat:join", { conversationId: id });
     return () => {
       socket.emit("chat:leave", { conversationId: id });
+      socket.off("connect", handleConnect);
       socket.off("chat:updated", handleUpdated);
       socket.off("chat:typing", handleTyping);
       socket.off("chat:seen", handleSeen);
@@ -74,7 +80,8 @@ export const ChatDetailAdmin = () => {
   }
 
   async function sendReply() {
-    if ((!reply.trim() && !pendingAttachment) || !conversation) return;
+    if (sending || (!reply.trim() && !pendingAttachment) || !conversation) return;
+    setSending(true);
     try {
       const attachment = pendingAttachment ? await uploadFile(pendingAttachment, "chat_attachment") : null;
       const data = await api(`/chats/${id}/messages`, {
@@ -87,6 +94,8 @@ export const ChatDetailAdmin = () => {
       setStatusMessage("");
     } catch (err) {
       setStatusMessage(err.message || "Unable to send reply.");
+    } finally {
+      setSending(false);
     }
   }
 

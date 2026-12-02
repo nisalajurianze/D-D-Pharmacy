@@ -1,8 +1,16 @@
+import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
 import { User } from "../models/User.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+
+function isPasswordChangedAfterToken(user, payload) {
+  if (!user?.passwordChangedAt) return false;
+  const changedAtSec = Math.floor(user.passwordChangedAt.getTime() / 1000);
+  const issuedAtSec = Number(payload?.iat || 0);
+  return changedAtSec > issuedAtSec;
+}
 
 export const authenticate = asyncHandler(async (req, _res, next) => {
   const header = req.headers.authorization;
@@ -22,12 +30,9 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
 
   if (!user || user.status !== "Active") throw new ApiError(401, "Account is not active");
 
-  // Token invalidation: reject if password was changed after this token was issued
-  if (user.passwordChangedAt) {
-    const issuedAt = new Date((payload.iat || 0) * 1000);
-    if (user.passwordChangedAt > issuedAt) {
-      throw new ApiError(401, "Token is no longer valid — password was changed. Please sign in again.");
-    }
+  // Token invalidation: reject if password was changed after this token was issued (whole-second JWT iat aligned)
+  if (isPasswordChangedAfterToken(user, payload)) {
+    throw new ApiError(401, "Token is no longer valid — password was changed. Please sign in again.");
   }
 
   req.user = user;
@@ -44,8 +49,7 @@ export const optionalAuthenticate = asyncHandler(async (req, _res, next) => {
   try {
     const payload = jwt.verify(token, env.JWT_SECRET);
     const user = await withPermissionProfile(User.findById(payload.sub).select("+passwordChangedAt"));
-    const issuedAt = new Date((payload.iat || 0) * 1000);
-    if (user && user.status === "Active" && (!user.passwordChangedAt || user.passwordChangedAt <= issuedAt)) req.user = user;
+    if (user && user.status === "Active" && !isPasswordChangedAfterToken(user, payload)) req.user = user;
   } catch {
     req.user = undefined;
   }
@@ -62,8 +66,6 @@ export function signAccessToken(user) {
     { expiresIn: env.JWT_EXPIRES_IN }
   );
 }
-
-import crypto from "node:crypto";
 
 const _refreshSecret = env.JWT_REFRESH_SECRET || (() => {
   console.warn("[Auth] JWT_REFRESH_SECRET not set — using ephemeral secret (refresh tokens won't survive restart)");

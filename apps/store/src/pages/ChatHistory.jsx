@@ -26,6 +26,7 @@ export function ChatHistory() {
   const [botTurnstileResetKey, setBotTurnstileResetKey] = useState(0);
   const [typingLabel, setTypingLabel] = useState("");
   const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [ratingComment, setRatingComment] = useState("");
   const [ratingSubmitting, setRatingSubmitting] = useState(false);
@@ -129,8 +130,9 @@ export function ChatHistory() {
   }
 
   async function sendMessage() {
-    if ((!newBody.trim() && !pendingAttachment) || !active) return;
+    if (sending || (!newBody.trim() && !pendingAttachment) || !active) return;
     const body = newBody.trim();
+    setSending(true);
     setNewBody("");
     try {
       const attachment = pendingAttachment ? await uploadFile(pendingAttachment, "chat_attachment") : null;
@@ -139,13 +141,15 @@ export function ChatHistory() {
         body: JSON.stringify({ message: body, attachmentIds: attachment ? [attachment._id] : [] })
       });
       setMessages(conv.messages || []);
-      setMessageMeta(null);
+      setMessageMeta((prev) => prev ? { ...prev, loadedCount: (conv.messages || []).length, totalMessages: conv.messageMeta?.totalMessages ?? (conv.messages || []).length } : (conv.messageMeta || null));
       setPendingAttachment(null);
       setConversations((prev) => prev.map((c) => (c._id === active ? { ...c, status: conv.status, updatedAt: conv.updatedAt } : c)));
       setStatusMessage("");
     } catch (err) {
       setNewBody(body);
       setStatusMessage(err.message || "Unable to send message.");
+    } finally {
+      setSending(false);
     }
   }
 
@@ -296,7 +300,7 @@ export function ChatHistory() {
               </div>
             )}
             <form onSubmit={botAsk} className="chat-input">
-              <input value={botQuery} onChange={(e) => setBotQuery(e.target.value)} placeholder="Ask: delivery, pickup, prescription, hours..." />
+              <input aria-label="Ask the pharmacy chatbot" value={botQuery} onChange={(e) => setBotQuery(e.target.value)} placeholder="Ask: delivery, pickup, prescription, hours..." />
               <button className="button primary" type="submit" aria-label="Ask" disabled={!botQuery.trim() || (TURNSTILE_ENABLED && !botTurnstileToken)}><Send size={16} /></button>
             </form>
             <TurnstileWidget onToken={setBotTurnstileToken} resetKey={botTurnstileResetKey} compact />

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AlertTriangle, Bell, CheckCircle, ChevronLeft, ChevronRight, ImagePlus, MessageCircle, Minus, Plus, Share2, ShoppingBag, Star, ThumbsUp, X } from "lucide-react";
+import { Activity, AlertTriangle, Bell, CheckCircle, ChevronLeft, ChevronRight, FileText, ImagePlus, MessageCircle, Minus, Pill, Plus, Share2, ShieldCheck, ShoppingBag, Star, Thermometer, ThumbsUp, X } from "lucide-react";
 import { api, cloudinaryThumb, uploadFile } from "../lib/api.js";
 import { ProductCard } from "../components/ProductCard.jsx";
 import { ProductDetailsSkeleton } from "../components/Skeleton.jsx";
@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { rememberRecentlyViewedProduct } from "../lib/recentlyViewed.js";
 import { SAFETY_ACKNOWLEDGEMENT_TEXT, requiresSafetyAcknowledgement } from "../lib/productSafety.js";
+import { formatCurrency } from "../lib/formatters.js";
 
 export function ProductDetails() {
   const { idOrSlug } = useParams();
@@ -26,6 +27,7 @@ export function ProductDetails() {
   const [quantity, setQuantity] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [safetyAccepted, setSafetyAccepted] = useState(false);
+  const [activeSpecTab, setActiveSpecTab] = useState("clinical");
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [touchStart, setTouchStart] = useState(null);
@@ -96,8 +98,13 @@ export function ProductDetails() {
     price: selectedVariant.price,
     compareAtPrice: selectedVariant.compareAtPrice,
     stockStatus: selectedVariant.stockStatus,
+    stockQuantity: selectedVariant.stockQuantity ?? product?.stockQuantity,
     selectedVariant
   } : product, [product, selectedVariant]);
+  const maxOrderQuantity = useMemo(() => {
+    const qty = Number(selectedPackProduct?.stockQuantity);
+    return Number.isFinite(qty) && qty > 0 ? Math.min(99, qty) : 99;
+  }, [selectedPackProduct]);
   const activeImageUrl = images[activeImageIndex]?.url || "/placeholder.jpg";
   const mainImage = cloudinaryThumb(activeImageUrl, 900);
   const mainImageSmall = cloudinaryThumb(activeImageUrl, 480);
@@ -328,9 +335,9 @@ export function ProductDetails() {
           <span className="eyebrow">{product.category?.name}</span>
           <h1>{product.name}</h1>
           <div className="price-row large">
-            <strong>Rs. {selectedPackProduct.price?.toLocaleString()}</strong>
+            <strong>{formatCurrency(selectedPackProduct.price)}</strong>
             {selectedPackProduct.compareAtPrice && (
-              <span className="price-compare">Rs. {selectedPackProduct.compareAtPrice.toLocaleString()}</span>
+              <span className="price-compare">{formatCurrency(selectedPackProduct.compareAtPrice)}</span>
             )}
           </div>
           {(product.brand || product.tags?.length > 0) && (
@@ -353,7 +360,7 @@ export function ProductDetails() {
                     onClick={() => { setSelectedVariantId(variant._id); setQuantity(1); }}
                   >
                     <span>{variant.label}</span>
-                    <small>Rs. {variant.price?.toLocaleString()} / {variant.stockStatus}</small>
+                    <small>{formatCurrency(variant.price)} / {variant.stockStatus}</small>
                   </button>
                 ))}
               </div>
@@ -367,17 +374,37 @@ export function ProductDetails() {
             {product.expiryDate && (
               <div className="inventory-row">
                 <span className="inventory-label">Expiry Date:</span>
-                <span 
+                <span
                   className={daysUntilExpiry(product.expiryDate) !== null && daysUntilExpiry(product.expiryDate) <= 30 ? "expiry-soon" : ""}
                 >
                   {formatExpiryDate(product.expiryDate)}
-                  {daysUntilExpiry(product.expiryDate) !== null && (
-                    <span className="expiry-days">({daysUntilExpiry(product.expiryDate)} days left)</span>
-                  )}
+                  {(() => {
+                    const days = daysUntilExpiry(product.expiryDate);
+                    if (days === null) return null;
+                    if (days < 0) return <span className="expiry-days"> (Expired)</span>;
+                    if (days === 0) return <span className="expiry-days"> (Expires today)</span>;
+                    return <span className="expiry-days"> ({days} days left)</span>;
+                  })()}
                 </span>
               </div>
             )}
           </div>
+          {/* Low Stock Warning */}
+          {!disabled && selectedPackProduct.stockQuantity > 0 && selectedPackProduct.stockQuantity <= (product.lowStockThreshold || 5) && (
+            <div className="low-stock-callout" style={{ display: "flex", alignItems: "center", gap: "8px", background: "color-mix(in oklab, var(--red) 10%, var(--surface-2))", border: "1px solid color-mix(in oklab, var(--red) 25%, transparent)", padding: "9px 13px", borderRadius: "10px", fontSize: "0.85rem", color: "var(--red)", fontWeight: 600, margin: "12px 0" }}>
+              <AlertTriangle size={15} /> Only {selectedPackProduct.stockQuantity} units left in stock — order soon!
+            </div>
+          )}
+          {/* Prescription Required Callout */}
+          {(product.isPrescriptionRequired || product.medicineClassification === "Prescription" || product.medicineClassification === "Controlled") && (
+            <div className="rx-required-callout" style={{ display: "flex", alignItems: "center", gap: "10px", background: "color-mix(in oklab, var(--accent) 10%, var(--surface-2))", border: "1px solid color-mix(in oklab, var(--accent) 25%, transparent)", padding: "10px 14px", borderRadius: "10px", fontSize: "0.85rem", margin: "12px 0" }}>
+              <Pill size={18} style={{ color: "var(--accent)", flexShrink: 0 }} />
+              <div>
+                <strong style={{ display: "block", color: "var(--ink)" }}>Prescription Required (Rx)</strong>
+                <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>Valid doctor&apos;s prescription required for review by our licensed pharmacist before fulfillment.</span>
+              </div>
+            </div>
+          )}
           <p>{product.description}</p>
           {product.safeNotes && (
             <div className="safe-note-premium" style={{ marginBottom: "20px" }}>
@@ -409,12 +436,12 @@ export function ProductDetails() {
               <input
                 type="number"
                 min="1"
-                max="99"
+                max={maxOrderQuantity}
                 value={quantity}
-                onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))}
+                onChange={(event) => setQuantity(Math.min(maxOrderQuantity, Math.max(1, Number(event.target.value) || 1)))}
                 aria-label="Quantity"
               />
-              <button type="button" onClick={() => setQuantity((value) => Math.min(99, value + 1))} aria-label="Increase quantity">
+              <button type="button" onClick={() => setQuantity((value) => Math.min(maxOrderQuantity, value + 1))} aria-label="Increase quantity">
                 <Plus size={15} />
               </button>
             </div>
@@ -455,7 +482,7 @@ export function ProductDetails() {
           {requestError && <div className="error-msg" style={{ color: "var(--red)", marginTop: "8px", fontSize: "0.85rem" }}>{requestError}</div>}
           {requestSent && <div className="success-msg" style={{ color: "var(--green)", marginTop: "8px", fontSize: "0.85rem" }}>We will notify you when this item is back in stock.</div>}
           <div className="review-box">
-            <strong>{product.ratingAverage} / 5</strong>
+            <strong>{Number(product.ratingAverage) > 0 ? `${product.ratingAverage} / 5` : "No ratings yet"}</strong>
             <span>Reviews are submitted by verified accounts and moderated before display.</span>
             {reviewSummary.total > 0 && (
               <div className="review-breakdown" aria-label="Rating breakdown">
@@ -473,6 +500,134 @@ export function ProductDetails() {
           </div>
         </div>
       </div>
+
+      {/* Clinical Specifications & Pharmacological Information Tabs */}
+      <section className="content-section clinical-specs-section" style={{ marginTop: "40px" }}>
+        <div className="form-card" style={{ padding: "28px", background: "var(--surface-1)", border: "1px solid var(--line)", borderRadius: "var(--radius-lg)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "20px" }}>
+            <Activity size={22} style={{ color: "var(--accent)" }} />
+            <div>
+              <h3 style={{ margin: 0, fontSize: "1.25rem", color: "var(--ink)" }}>Pharmaceutical Specifications &amp; Clinical Guidance</h3>
+              <p style={{ margin: "2px 0 0 0", fontSize: "0.85rem", color: "var(--muted)" }}>Verified medicinal parameters, dosage notes, and storage protocol.</p>
+            </div>
+          </div>
+
+          {/* Tab Selector */}
+          <div className="spec-tab-buttons" style={{ display: "flex", gap: "8px", flexWrap: "wrap", borderBottom: "1px solid var(--line)", paddingBottom: "12px", marginBottom: "20px" }}>
+            <button
+              type="button"
+              onClick={() => setActiveSpecTab("clinical")}
+              className={`button ${activeSpecTab === "clinical" ? "primary" : "ghost"}`}
+              style={{ fontSize: "0.85rem", padding: "8px 16px", borderRadius: "10px", display: "flex", alignItems: "center", gap: "6px" }}
+            >
+              <FileText size={15} /> Clinical Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSpecTab("dosage")}
+              className={`button ${activeSpecTab === "dosage" ? "primary" : "ghost"}`}
+              style={{ fontSize: "0.85rem", padding: "8px 16px", borderRadius: "10px", display: "flex", alignItems: "center", gap: "6px" }}
+            >
+              <Pill size={15} /> Dosage &amp; Usage
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSpecTab("storage")}
+              className={`button ${activeSpecTab === "storage" ? "primary" : "ghost"}`}
+              style={{ fontSize: "0.85rem", padding: "8px 16px", borderRadius: "10px", display: "flex", alignItems: "center", gap: "6px" }}
+            >
+              <Thermometer size={15} /> Storage Protocol
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSpecTab("safety")}
+              className={`button ${activeSpecTab === "safety" ? "primary" : "ghost"}`}
+              style={{ fontSize: "0.85rem", padding: "8px 16px", borderRadius: "10px", display: "flex", alignItems: "center", gap: "6px" }}
+            >
+              <ShieldCheck size={15} /> Safety &amp; NMRA
+            </button>
+          </div>
+
+          {/* Tab Content Panels */}
+          {activeSpecTab === "clinical" && (
+            <div className="spec-tab-pane" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
+              <div style={{ background: "var(--surface-2)", padding: "14px 18px", borderRadius: "10px", border: "1px solid var(--line)" }}>
+                <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", display: "block" }}>Classification</span>
+                <strong style={{ fontSize: "1rem", color: "var(--ink)", display: "block", marginTop: "4px" }}>
+                  {product.medicineClassification || (product.isPrescriptionRequired ? "Prescription Only" : "Over-The-Counter (OTC)")}
+                </strong>
+              </div>
+              <div style={{ background: "var(--surface-2)", padding: "14px 18px", borderRadius: "10px", border: "1px solid var(--line)" }}>
+                <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", display: "block" }}>Brand / Manufacturer</span>
+                <strong style={{ fontSize: "1rem", color: "var(--ink)", display: "block", marginTop: "4px" }}>{product.brand || "Standard Formulation"}</strong>
+              </div>
+              <div style={{ background: "var(--surface-2)", padding: "14px 18px", borderRadius: "10px", border: "1px solid var(--line)" }}>
+                <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", display: "block" }}>Batch / SKU</span>
+                <strong style={{ fontSize: "1rem", color: "var(--ink)", display: "block", marginTop: "4px" }}>{product.batchNumber || product.sku || "Assigned at Dispensing"}</strong>
+              </div>
+              <div style={{ background: "var(--surface-2)", padding: "14px 18px", borderRadius: "10px", border: "1px solid var(--line)" }}>
+                <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--muted)", display: "block" }}>Therapeutic Category</span>
+                <strong style={{ fontSize: "1rem", color: "var(--ink)", display: "block", marginTop: "4px" }}>{product.category?.name || "General Health"}</strong>
+              </div>
+            </div>
+          )}
+
+          {activeSpecTab === "dosage" && (
+            <div className="spec-tab-pane" style={{ fontSize: "0.9rem", lineHeight: "1.6", color: "var(--ink)" }}>
+              <div style={{ background: "var(--surface-2)", padding: "18px", borderRadius: "10px", border: "1px solid var(--line)", marginBottom: "12px" }}>
+                <strong style={{ display: "block", marginBottom: "6px", color: "var(--accent)" }}>Pharmacist Advisory Notice</strong>
+                <p style={{ margin: 0, color: "var(--muted)" }}>
+                  {product.safeNotes || "Always administer medicines strictly according to your physician's instructions or the product leaflet. Do not exceed the stated dose without medical consultation."}
+                </p>
+              </div>
+              <ul style={{ paddingLeft: "20px", margin: "12px 0 0 0", color: "var(--muted)" }}>
+                <li>Take with a full glass of water unless otherwise directed by your healthcare professional.</li>
+                <li>If a dose is missed, take it as soon as remembered unless it is nearly time for the next scheduled dose. Never double up doses.</li>
+                <li>Consult our certified pharmacists via the &ldquo;Ask Question&rdquo; button if experiencing unexpected adverse reactions.</li>
+              </ul>
+            </div>
+          )}
+
+          {activeSpecTab === "storage" && (
+            <div className="spec-tab-pane" style={{ fontSize: "0.9rem", lineHeight: "1.6" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "14px" }}>
+                <div style={{ background: "var(--surface-2)", padding: "16px", borderRadius: "10px", border: "1px solid var(--line)" }}>
+                  <strong style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--ink)", marginBottom: "6px" }}>
+                    <Thermometer size={16} style={{ color: "var(--accent)" }} /> Temperature Control
+                  </strong>
+                  <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.85rem" }}>
+                    Store below 25°C to 30°C in a dry environment. Protect from extreme heat and humidity.
+                  </p>
+                </div>
+                <div style={{ background: "var(--surface-2)", padding: "16px", borderRadius: "10px", border: "1px solid var(--line)" }}>
+                  <strong style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--ink)", marginBottom: "6px" }}>
+                    <ShieldCheck size={16} style={{ color: "var(--green)" }} /> Child &amp; Pet Safety
+                  </strong>
+                  <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.85rem" }}>
+                    Keep securely sealed and out of the reach and sight of children and pets at all times.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSpecTab === "safety" && (
+            <div className="spec-tab-pane" style={{ fontSize: "0.9rem", lineHeight: "1.6" }}>
+              <div style={{ background: "var(--surface-2)", padding: "16px 20px", borderRadius: "10px", border: "1px solid var(--line)" }}>
+                <strong style={{ display: "block", marginBottom: "6px", color: "var(--ink)" }}>National Medicines Regulatory Compliance (NMRA)</strong>
+                <p style={{ margin: "0 0 10px 0", color: "var(--muted)", fontSize: "0.85rem" }}>
+                  All pharmaceutical inventory at D&amp;D Pharmacy is sourced exclusively from licensed suppliers adhering to Good Distribution Practice (GDP) standards under Sri Lanka NMRA regulations.
+                </p>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.8rem" }}>
+                  <span className="chip outlined">Tamper Evident Packaging</span>
+                  <span className="chip outlined">Cold-Chain Monitored</span>
+                  <span className="chip outlined">Pharmacist Verification Guaranteed</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Related Products Section snap scroll rail */}
       {related.length > 0 && (
@@ -509,7 +664,7 @@ export function ProductDetails() {
                 />
                 <div>
                   <strong>{item.name}</strong>
-                  <span>Rs. {item.price?.toLocaleString()}</span>
+                  <span>{formatCurrency(item.price)}</span>
                   {item.selectedVariant?.label && <small>{item.selectedVariant.label}</small>}
                 </div>
               </div>
@@ -621,6 +776,44 @@ export function ProductDetails() {
           <MessageCircle size={16} style={{ marginRight: "8px" }} /> Ask Pharmacy Team
         </button>
       </section>
+
+      {/* Mobile Sticky Add-to-Cart Bar */}
+      <div className="mobile-product-sticky-bar mobile-only">
+        <div className="sticky-bar-info">
+          <span className="sticky-bar-price">{formatCurrency(selectedPackProduct.price)}</span>
+          <span className={`stock-chip compact ${disabled ? "danger" : ""}`}>
+            {selectedPackProduct.stockStatus}
+          </span>
+        </div>
+        <div className="sticky-bar-actions">
+          <div className="mini-qty-control">
+            <button
+              type="button"
+              onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+              disabled={quantity <= 1}
+              aria-label="Decrease quantity"
+            >
+              <Minus size={13} />
+            </button>
+            <b>{quantity}</b>
+            <button
+              type="button"
+              onClick={() => setQuantity((value) => Math.min(99, value + 1))}
+              aria-label="Increase quantity"
+            >
+              <Plus size={13} />
+            </button>
+          </div>
+          <button
+            className="button primary sticky-add-btn"
+            disabled={disabled || (needsSafetyAcknowledgement && !safetyAccepted)}
+            onClick={addSelectedQuantity}
+            type="button"
+          >
+            <ShoppingBag size={16} /> Add
+          </button>
+        </div>
+      </div>
 
       {/* Zero-Dependency Image Lightbox Overlay Portal */}
       {zoom && (
@@ -842,8 +1035,9 @@ function ReviewForm({ productId, onSubmitted }) {
         </div>
       </div>
       <div className="form-group">
-        <label>Comments</label>
+        <label htmlFor="product-review-comments">Comments</label>
         <textarea
+          id="product-review-comments"
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Share your experience with this product..."

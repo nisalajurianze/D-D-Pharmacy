@@ -29,5 +29,9 @@ export const createUpload = asyncHandler(async (req, res) => {
     guestClaimExpiresAt: guestClaimToken ? new Date(Date.now() + 15 * 60 * 1000) : undefined
   });
 
-  res.status(201).json({ success: true, data: { ...asset.toObject(), ...(guestClaimToken ? { guestClaimToken } : {}) } });
+  const safeAsset = asset.toObject();
+  delete safeAsset.guestClaimTokenHash;
+  delete safeAsset.guestClaimExpiresAt;
+
+  res.status(201).json({ success: true, data: { ...safeAsset, ...(guestClaimToken ? { guestClaimToken } : {}) } });
 });

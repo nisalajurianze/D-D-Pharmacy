@@ -1238,4 +1238,91 @@ describe("Order flow integration", () => {
     assert.strictEqual(allowed.body.success, true);
     assert.strictEqual(allowed.body.data.status, "Confirmed");
   });
+
+  it("handles the user consent, data export, and admin deletion request lifecycle", async () => {
+    const { ConsentRecord } = await import("../src/models/ConsentRecord.js");
+    const { DataDeletionRequest } = await import("../src/models/DataDeletionRequest.js");
+
+    const privacyCustomer = await User.create({
+      name: "Privacy Tester",
+      email: "privacy_tester@pharmacy.test",
+      phone: "0711122334",
+      password: "Customer@12345",
+      role: "Customer",
+      status: "Active"
+    });
+
+    const privacyAdmin = await User.create({
+      name: "Super Admin Privacy",
+      email: "super_admin_privacy@pharmacy.test",
+      phone: "0722233445",
+      password: "Admin@12345",
+      role: "Super Admin",
+      status: "Active"
+    });
+
+    const customerAgent = request.agent(app);
+    const adminAgent = request.agent(app);
+
+    const customerLogin = await customerAgent.post("/api/auth/login").send({
+      email: "privacy_tester@pharmacy.test",
+      password: "Customer@12345"
+    });
+    assert.strictEqual(customerLogin.status, 200);
+
+    const adminLogin = await adminAgent.post("/api/auth/login").send({
+      email: "super_admin_privacy@pharmacy.test",
+      password: "Admin@12345"
+    });
+    assert.strictEqual(adminLogin.status, 200);
+
+    // 1. Record Consent
+    const consentRes = await customerAgent
+      .post("/api/customer/consent")
+      .send({ policyVersion: "2026-07" });
+    assert.strictEqual(consentRes.status, 200);
+    assert.strictEqual(consentRes.body.success, true);
+
+    const consentInDb = await ConsentRecord.findOne({ user: privacyCustomer._id });
+    assert.ok(consentInDb);
+    assert.strictEqual(consentInDb.policyVersion, "2026-07");
+
+    // 2. Data Export
+    const exportRes = await customerAgent.get("/api/customer/data-export");
+    assert.strictEqual(exportRes.status, 200);
+    assert.match(exportRes.headers["content-disposition"], /attachment; filename="pharmacy-data-export-/);
+    assert.strictEqual(exportRes.body.success, true);
+    assert.strictEqual(exportRes.body.data.personalDetails.email, "privacy_tester@pharmacy.test");
+
+    // 3. Deletion Request
+    const deletionRequestRes = await customerAgent
+      .post("/api/customer/delete-request")
+      .send({ reason: "Right to be forgotten request" });
+    assert.strictEqual(deletionRequestRes.status, 200);
+    assert.strictEqual(deletionRequestRes.body.success, true);
+
+    const pendingRequest = await DataDeletionRequest.findOne({ user: privacyCustomer._id });
+    assert.ok(pendingRequest);
+    assert.strictEqual(pendingRequest.status, "pending");
+
+    // 4. Admin List
+    const listRes = await adminAgent.get("/api/admin/privacy/deletions");
+    assert.strictEqual(listRes.status, 200);
+    assert.strictEqual(listRes.body.success, true);
+    const found = listRes.body.data.some(r => r._id.toString() === pendingRequest._id.toString());
+    assert.ok(found);
+
+    // 5. Admin Approve (Anonymization)
+    const processRes = await adminAgent
+      .post(`/api/admin/privacy/deletions/${pendingRequest._id}`)
+      .send({ status: "approved", adminNote: "Verified" });
+    assert.strictEqual(processRes.status, 200);
+    assert.strictEqual(processRes.body.success, true);
+
+    const deletedUser = await User.findById(privacyCustomer._id);
+    assert.ok(deletedUser);
+    assert.strictEqual(deletedUser.name, "Anonymized User");
+    assert.match(deletedUser.email, /anonymized_.*@pharmacy.test/);
+    assert.strictEqual(deletedUser.status, "Deactivated");
+  });
 });

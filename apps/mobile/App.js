@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -22,8 +23,9 @@ import * as SecureStore from "expo-secure-store";
 import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl || "http://localhost:5001/api";
+const API_URL = process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl || "http://localhost:5000/api";
 const TOKEN_KEY = "premium-pharmacy-access-token";
+const REFRESH_TOKEN_KEY = "premium-pharmacy-refresh-token";
 const PUSH_TOKEN_KEY = "premium-pharmacy-fcm-token";
 
 Notifications.setNotificationHandler({
@@ -50,20 +52,44 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [turnstileEnabled, setTurnstileEnabled] = useState(false);
 
-  const callApi = useCallback(async (path, options = {}) => {
+  const callApi = useCallback(async (path, options = {}, retried = false) => {
     const headers = { Accept: "application/json", ...(options.headers || {}) };
     const bodyIsFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
     if (options.body && !bodyIsFormData) headers["Content-Type"] = "application/json";
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     const response = await fetch(`${API_URL}${path}`, { ...options, headers });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.message || `Request failed with ${response.status}`);
+    if (response.status === 401 && !retried && !path.startsWith("/auth/")) {
+      const storedRefresh = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY).catch(() => "");
+      if (storedRefresh) {
+        const refRes = await fetch(`${API_URL}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ refreshToken: storedRefresh })
+        }).catch(() => null);
+        const refPayload = refRes ? await refRes.json().catch(() => ({})) : {};
+        const nextToken = refPayload?.data?.token || refPayload?.token;
+        if (refRes?.ok && nextToken) {
+          await SecureStore.setItemAsync(TOKEN_KEY, nextToken);
+          setAccessToken(nextToken);
+          return callApi(path, {
+            ...options,
+            headers: { ...(options.headers || {}), Authorization: `Bearer ${nextToken}` }
+          }, true);
+        }
+      }
+    }
+    if (!response.ok) {
+      const error = new Error(payload.message || `Request failed with ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
     return payload.data ?? payload;
   }, [accessToken]);
 
   const loadPublicData = useCallback(async () => {
     const [catalogue, branchList, turnstileConfig] = await Promise.all([
-      callApi("/products?limit=30"),
+      callApi("/products?limit=40"),
       callApi("/branches"),
       callApi("/mobile/turnstile/config")
     ]);
@@ -85,11 +111,18 @@ export default function App() {
       ]);
       setUser(profile);
       setOrders(orderPage.docs || []);
-    } catch {
-      await SecureStore.deleteItemAsync(TOKEN_KEY);
-      setAccessToken("");
-      setUser(null);
-      setOrders([]);
+    } catch (error) {
+      if (error?.status === 401 || error?.status === 403) {
+        await Promise.all([
+          SecureStore.deleteItemAsync(TOKEN_KEY),
+          SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY)
+        ]);
+        setAccessToken("");
+        setUser(null);
+        setOrders([]);
+      } else {
+        setMessage(error?.message || "Unable to refresh account data.");
+      }
     }
   }, [accessToken, callApi]);
 
@@ -157,8 +190,9 @@ export default function App() {
       .filter((item) => item.quantity > 0));
   }
 
-  async function completeLogin(nextToken, nextUser) {
+  async function completeLogin(nextToken, nextUser, nextRefreshToken) {
     await SecureStore.setItemAsync(TOKEN_KEY, nextToken);
+    if (nextRefreshToken) await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, nextRefreshToken);
     setAccessToken(nextToken);
     setUser(nextUser);
     setScreen("account");
@@ -175,6 +209,7 @@ export default function App() {
     }
     await Promise.all([
       SecureStore.deleteItemAsync(TOKEN_KEY),
+      SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
       SecureStore.deleteItemAsync(PUSH_TOKEN_KEY)
     ]);
     setAccessToken("");
@@ -269,15 +304,49 @@ export default function App() {
 }
 
 function ShopScreen({ products, openProduct, addToCart, refreshControl }) {
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const categoryNames = useMemo(() => {
+    const set = new Set(products.map((p) => p.category?.name).filter(Boolean));
+    return ["All", ...Array.from(set)];
+  }, [products]);
+  const filtered = useMemo(() => products.filter((item) => {
+    const matchCat = categoryFilter === "All" || item.category?.name === categoryFilter;
+    const q = search.trim().toLowerCase();
+    const matchQ = !q || `${item.name} ${item.brand || ""} ${item.category?.name || ""}`.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  }), [products, categoryFilter, search]);
+
   return (
     <FlatList
       refreshControl={refreshControl}
       contentContainerStyle={styles.list}
-      data={products}
+      data={filtered}
       keyExtractor={(item) => item._id}
-      ListHeaderComponent={<PageIntro title="Trusted essentials" text="Shop verified products. Prescription items always go to pharmacist review." />}
+      ListHeaderComponent={(
+        <View style={{ gap: 10 }}>
+          <PageIntro title="Trusted essentials" text="Shop verified products. Prescription items always go to pharmacist review." />
+          <TextInput
+            placeholder="Search medicines, brands..."
+            placeholderTextColor="#738198"
+            style={styles.input}
+            value={search}
+            onChangeText={setSearch}
+          />
+          {categoryNames.length > 1 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {categoryNames.map((cat) => (
+                <Pressable key={cat} style={[styles.chipPill, categoryFilter === cat && styles.chipPillActive]} onPress={() => setCategoryFilter(cat)}>
+                  <Text style={[styles.chipText, categoryFilter === cat && styles.chipTextActive]}>{cat}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
+        </View>
+      )}
       renderItem={({ item }) => (
         <View style={styles.card}>
+          {item.images?.[0]?.url ? <Image source={{ uri: item.images[0].url }} style={styles.cardThumb} resizeMode="cover" /> : null}
           <Text style={styles.cardTitle}>{item.name}</Text>
           <Text style={styles.cardMeta}>{item.brand || item.category?.name || "Pharmacy product"}</Text>
           <Text style={styles.price}>Rs. {Number(item.price || 0).toLocaleString()}</Text>
@@ -288,7 +357,7 @@ function ShopScreen({ products, openProduct, addToCart, refreshControl }) {
           </View>
         </View>
       )}
-      ListEmptyComponent={<Text style={styles.empty}>Catalogue will appear when the API is available.</Text>}
+      ListEmptyComponent={<Text style={styles.empty}>No matching products found.</Text>}
     />
   );
 }
@@ -329,20 +398,42 @@ function CartScreen({ cart, branches, user, updateCartQuantity, setCart, callApi
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [phone, setPhone] = useState(user?.phone || "");
+  const [fulfillmentMethod, setFulfillmentMethod] = useState("Store Pickup");
+  const [paymentMethod, setPaymentMethod] = useState("Store Pickup");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryCity, setDeliveryCity] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [discountAmount, setDiscountAmount] = useState(0);
   const [branch, setBranch] = useState(branches.find((item) => item.isDefault)?._id || branches[0]?._id || "");
-  const total = cart.reduce((sum, item) => sum + Number(item.price || 0) * item.quantity, 0);
+  const subtotal = cart.reduce((sum, item) => sum + Number(item.price || 0) * item.quantity, 0);
+  const total = Math.max(0, subtotal - discountAmount);
+
+  async function applyCoupon() {
+    if (!couponCode.trim()) return;
+    try {
+      const res = await callApi(`/orders/coupons/validate?code=${encodeURIComponent(couponCode.trim())}&subtotal=${subtotal}`);
+      setDiscountAmount(Number(res.discount || 0));
+      setMessage(`Coupon ${res.code} applied (-Rs. ${Number(res.discount || 0).toLocaleString()}).`);
+    } catch (error) {
+      setDiscountAmount(0);
+      setMessage(error.message || "Invalid coupon code.");
+    }
+  }
 
   async function checkout() {
-    if (!cart.length) return;
+    if (!cart.length || submitting) return;
     if (!user && (!name.trim() || !email.trim() || !phone.trim())) return setMessage("Enter name, email, and phone for guest checkout.");
+    if (fulfillmentMethod === "Delivery" && !deliveryAddress.trim()) return setMessage("Enter delivery address.");
     setSubmitting(true);
     try {
       const payload = {
         items: cart.map((item) => ({ product: item._id, variantId: item.selectedVariant?._id, quantity: item.quantity })),
-        fulfillmentMethod: "Store Pickup",
-        paymentMethod: "Store Pickup",
+        fulfillmentMethod,
+        paymentMethod: fulfillmentMethod === "Delivery" && paymentMethod === "Store Pickup" ? "Bank Transfer" : paymentMethod,
         branch: branch || undefined,
-        pickup: { personName: name || user?.name, phone: phone || user?.phone }
+        couponCode: discountAmount > 0 ? couponCode.trim() : undefined,
+        delivery: fulfillmentMethod === "Delivery" ? { address: deliveryAddress.trim(), city: deliveryCity.trim() } : undefined,
+        pickup: fulfillmentMethod === "Store Pickup" ? { personName: name || user?.name, phone: phone || user?.phone } : undefined
       };
       const order = await callApi(user ? "/orders/checkout" : "/orders/guest-checkout", {
         method: "POST",
@@ -354,6 +445,8 @@ function CartScreen({ cart, branches, user, updateCartQuantity, setCart, callApi
         })
       });
       setCart([]);
+      setDiscountAmount(0);
+      setCouponCode("");
       setMessage(`Order ${order.orderNumber} created for pharmacist/store review.`);
       setScreen(user ? "orders" : "shop");
     } catch (error) {
@@ -366,7 +459,7 @@ function CartScreen({ cart, branches, user, updateCartQuantity, setCart, callApi
   if (!cart.length) return <EmptyScreen text="Your cart is empty." action="Browse products" onPress={() => setScreen("shop")} />;
   return (
     <ScrollView refreshControl={refreshControl} contentContainerStyle={styles.scroll}>
-      <PageIntro title="Pickup cart" text="Create a pickup request. Staff verify stock, prescription flags, and payment before fulfillment." />
+      <PageIntro title="Order cart" text="Staff verify stock, prescription flags, and payment before fulfillment." />
       {cart.map((item) => (
         <View key={item.cartKey} style={styles.card}>
           <Text style={styles.cardTitle}>{item.name}</Text>
@@ -379,6 +472,32 @@ function CartScreen({ cart, branches, user, updateCartQuantity, setCart, callApi
           </View>
         </View>
       ))}
+      <View style={styles.panel}>
+        <Text style={styles.sectionTitle}>Fulfillment &amp; Payment</Text>
+        <View style={styles.actions}>
+          {["Store Pickup", "Delivery"].map((method) => (
+            <Pressable key={method} style={[styles.chipPill, fulfillmentMethod === method && styles.chipPillActive]} onPress={() => {
+              setFulfillmentMethod(method);
+              if (method === "Delivery" && paymentMethod === "Store Pickup") setPaymentMethod("Bank Transfer");
+            }}>
+              <Text style={[styles.chipText, fulfillmentMethod === method && styles.chipTextActive]}>{method}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.actions}>
+          {(fulfillmentMethod === "Store Pickup" ? ["Store Pickup", "Bank Transfer"] : ["Bank Transfer"]).map((pm) => (
+            <Pressable key={pm} style={[styles.chipPill, paymentMethod === pm && styles.chipPillActive]} onPress={() => setPaymentMethod(pm)}>
+              <Text style={[styles.chipText, paymentMethod === pm && styles.chipTextActive]}>{pm}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {fulfillmentMethod === "Delivery" ? (
+          <>
+            <Field label="Delivery address" value={deliveryAddress} onChangeText={setDeliveryAddress} />
+            <Field label="City" value={deliveryCity} onChangeText={setDeliveryCity} />
+          </>
+        ) : null}
+      </View>
       {!user ? (
         <View style={styles.panel}>
           <Field label="Name" value={name} onChangeText={setName} />
@@ -386,9 +505,13 @@ function CartScreen({ cart, branches, user, updateCartQuantity, setCart, callApi
           <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         </View>
       ) : null}
+      <View style={styles.panel}>
+        <Field label="Coupon code" value={couponCode} onChangeText={setCouponCode} autoCapitalize="characters" />
+        <ActionButton label="Apply coupon" onPress={applyCoupon} secondary />
+      </View>
       {branches.length ? (
         <View style={styles.panel}>
-          <Text style={styles.sectionTitle}>Pickup branch</Text>
+          <Text style={styles.sectionTitle}>Branch</Text>
           {branches.map((item) => (
             <Pressable key={item._id} style={[styles.option, item._id === branch && styles.optionActive]} onPress={() => setBranch(item._id)}>
               <Text style={styles.optionText}>{item.name}</Text>
@@ -398,7 +521,7 @@ function CartScreen({ cart, branches, user, updateCartQuantity, setCart, callApi
         </View>
       ) : null}
       <Text style={styles.total}>Total: Rs. {total.toLocaleString()}</Text>
-      <ActionButton label={submitting ? "Creating..." : "Create pickup order"} onPress={checkout} disabled={submitting} />
+      <ActionButton label={submitting ? "Creating..." : `Place ${fulfillmentMethod.toLowerCase()} order`} onPress={checkout} disabled={submitting} />
     </ScrollView>
   );
 }
@@ -504,6 +627,9 @@ function PrescriptionScreen({ user, callApi, setMessage, refreshControl, turnsti
 }
 
 function AccountScreen({ user, completeLogin, logout, enableNativePush, callApi, setMessage, setScreen, refreshControl, turnstileEnabled }) {
+  const [authMode, setAuthMode] = useState("login");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [twoFactorCode, setTwoFactorCode] = useState("");
@@ -511,25 +637,48 @@ function AccountScreen({ user, completeLogin, logout, enableNativePush, callApi,
   const [turnstileToken, setTurnstileToken] = useState("");
   const [challengeOpen, setChallengeOpen] = useState(false);
 
-  async function login() {
+  async function submitAuth() {
     if (!email.trim() || !password) return setMessage("Enter your email and password.");
+    if (authMode === "register" && (!name.trim() || !phone.trim())) return setMessage("Enter full name and phone number.");
     if (turnstileEnabled && !turnstileToken) {
       setChallengeOpen(true);
       return;
     }
     setSubmitting(true);
     try {
-      const result = await callApi("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password, twoFactorCode: twoFactorCode || undefined, turnstileToken: turnstileToken || undefined })
-      });
-      if (result.requiresTwoFactor) return setMessage("Enter your authenticator or recovery code.");
-      await completeLogin(result.token, result.user);
+      if (authMode === "register") {
+        const result = await callApi("/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ name: name.trim(), phone: phone.trim(), email: email.trim(), password, turnstileToken: turnstileToken || undefined })
+        });
+        if (result.token) {
+          await completeLogin(result.token, result.user, result.refreshToken);
+        } else {
+          setMessage(result.message || "Account created. Check your email to verify.");
+          setAuthMode("login");
+        }
+      } else {
+        const result = await callApi("/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password, twoFactorCode: twoFactorCode || undefined, turnstileToken: turnstileToken || undefined })
+        });
+        if (result.requiresTwoFactor) return setMessage("Enter your authenticator or recovery code.");
+        await completeLogin(result.token, result.user, result.refreshToken);
+      }
     } catch (error) {
-      setMessage(error.message || "Sign-in failed.");
+      setMessage(error.message || (authMode === "register" ? "Registration failed." : "Sign-in failed."));
     } finally {
       setTurnstileToken("");
       setSubmitting(false);
+    }
+  }
+
+  async function resendVerification() {
+    try {
+      await callApi("/auth/resend-verification", { method: "POST", body: "{}" });
+      setMessage("Verification email sent.");
+    } catch (error) {
+      setMessage(error.message || "Unable to resend verification email.");
     }
   }
 
@@ -543,6 +692,7 @@ function AccountScreen({ user, completeLogin, logout, enableNativePush, callApi,
           <Text style={styles.body}>Email: {user.emailVerified ? "Verified" : "Verification required before account checkout"}</Text>
           <Text style={styles.body}>Safety: prescription requests remain pharmacist-reviewed.</Text>
         </View>
+        {!user.emailVerified && <ActionButton label="Resend verification email" onPress={resendVerification} secondary />}
         <ActionButton label="View orders" onPress={() => setScreen("orders")} />
         <ActionButton label="Enable Android notifications" onPress={enableNativePush} secondary />
         <ActionButton label="Sign out" onPress={() => Alert.alert("Sign out", "Sign out of Premium Pharmacy?", [{ text: "Cancel" }, { text: "Sign out", onPress: logout }])} secondary />
@@ -552,14 +702,24 @@ function AccountScreen({ user, completeLogin, logout, enableNativePush, callApi,
 
   return (
     <ScrollView refreshControl={refreshControl} contentContainerStyle={styles.scroll}>
-      <PageIntro title="Secure sign in" text="Use your customer account for private order history and native pharmacy updates." />
-      <View style={styles.panel}>
-        <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
-        <Field label="2FA code if enabled" value={twoFactorCode} onChangeText={setTwoFactorCode} keyboardType="number-pad" />
+      <PageIntro title={authMode === "login" ? "Secure sign in" : "Create account"} text="Use your customer account for private order history and native pharmacy updates." />
+      <View style={styles.actions}>
+        <ActionButton label="Sign in" onPress={() => setAuthMode("login")} secondary={authMode !== "login"} />
+        <ActionButton label="Register" onPress={() => setAuthMode("register")} secondary={authMode !== "register"} />
       </View>
-      <ActionButton label={submitting ? "Signing in..." : "Sign in"} onPress={login} disabled={submitting} />
-      <TurnstileChallenge visible={challengeOpen} onClose={() => setChallengeOpen(false)} onToken={(token) => { setTurnstileToken(token); setChallengeOpen(false); setMessage("Security check complete. Sign in again to continue."); }} setMessage={setMessage} />
+      <View style={styles.panel}>
+        {authMode === "register" ? (
+          <>
+            <Field label="Full Name" value={name} onChangeText={setName} />
+            <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          </>
+        ) : null}
+        <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
+        {authMode === "login" ? <Field label="2FA code if enabled" value={twoFactorCode} onChangeText={setTwoFactorCode} keyboardType="number-pad" /> : null}
+      </View>
+      <ActionButton label={submitting ? "Submitting..." : authMode === "login" ? "Sign in" : "Create account"} onPress={submitAuth} disabled={submitting} />
+      <TurnstileChallenge visible={challengeOpen} onClose={() => setChallengeOpen(false)} onToken={(token) => { setTurnstileToken(token); setChallengeOpen(false); setMessage("Security check complete. Continue submitting."); }} setMessage={setMessage} />
     </ScrollView>
   );
 }
@@ -629,7 +789,12 @@ function EmptyScreen({ text, action, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#070d17" },
+  safe: { flex: 1, backgroundColor: "#070d17", paddingTop: Platform.OS === "android" ? Constants.statusBarHeight : 0 },
+  cardThumb: { width: "100%", height: 140, borderRadius: 6, marginBottom: 8, backgroundColor: "#0c1523" },
+  chipPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: "#31445f", backgroundColor: "#101a2a" },
+  chipPillActive: { borderColor: "#e0ae18", backgroundColor: "#282619" },
+  chipText: { color: "#aab6c8", fontSize: 12, fontWeight: "700" },
+  chipTextActive: { color: "#f7c93d" },
   header: { minHeight: 72, paddingHorizontal: 18, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#1d2a3d", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   eyebrow: { color: "#e0ae18", fontSize: 11, fontWeight: "800" },
   title: { color: "#f8fbff", fontSize: 22, fontWeight: "800", marginTop: 3 },

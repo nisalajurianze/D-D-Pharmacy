@@ -1,5 +1,8 @@
 # 🏥 Premium Pharmacy Platform — Full Codebase Audit & Roadmap
 
+> [!WARNING]
+> **DEPRECATED:** This document is outdated. Please refer to [FULL_PROJECT_DEEP_AUDIT_2026-07-16.md](file:///D:/Projects/D&D%20Pharmacy/docs/FULL_PROJECT_DEEP_AUDIT_2026-07-16.md) for the active, comprehensive source of truth regarding the platform audit and security hardening roadmap.
+
 > **Audited:** 2026-05-20 · **Scope:** 27 models, 12 controllers, 8 route files, 7 middleware, 5 services, 19 store pages, 22 admin pages, 3 CSS files (150 kB), infrastructure configs
 > **Codebase Size:** ~85 files, ~7,500 lines backend / ~5,000 lines store / ~4,500 lines admin
 

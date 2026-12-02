@@ -66,16 +66,18 @@ export const updateSettings = (Model) =>
     const doc = await Model.findOneAndUpdate(
       { key: "default" },
       { ...safeBody, key: "default" },
-      { upsert: true, new: true, runValidators: true }
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
     );
-    cache.invalidatePattern("/settings");
-    cache.invalidatePattern("/home");
+    await Promise.all([
+      cache.invalidatePattern("/settings"),
+      cache.invalidatePattern("/home")
+    ]);
     res.json({ success: true, data: doc });
   });
 
 export const updateUserStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { status } = req.body;
+  const status = req.validated?.body?.status ?? req.body?.status;
 
   // Validate status value
   const allowedStatuses = ["Active", "Suspended", "Deactivated", "Pending Verification"];
@@ -83,17 +85,26 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     res.status(400).json({ success: false, message: `Status must be one of: ${allowedStatuses.join(", ")}` });
     return;
   }
-   
+
   const target = await User.findById(id);
+  if (!target) {
+    res.status(404).json({ success: false, message: "User not found" });
+    return;
+  }
   await assertAdminCanManageUser(req.user, target, { status });
-  const user = await User.findByIdAndUpdate(id, { status }, { new: true, runValidators: true })
+
+  const updateOp = status !== "Active"
+    ? { $set: { status, activeSessions: [] }, $unset: { refreshTokenHash: 1 } }
+    : { $set: { status } };
+
+  const user = await User.findByIdAndUpdate(id, updateOp, { new: true, runValidators: true })
     .select("name email phone role status loyaltyPoints permissions permissionProfile customerTags internalNotes avatar createdAt")
     .populate("permissionProfile", "name permissions status");
   if (!user) {
     res.status(404).json({ success: false, message: "User not found" });
     return;
   }
-   
+
   res.json({ success: true, data: user });
 });
 

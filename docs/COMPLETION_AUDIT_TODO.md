@@ -1,5 +1,8 @@
 # Premium Pharmacy Completion Audit
 
+> [!WARNING]
+> **DEPRECATED:** This document is outdated. Please refer to [FULL_PROJECT_DEEP_AUDIT_2026-07-16.md](file:///D:/Projects/D&D%20Pharmacy/docs/FULL_PROJECT_DEEP_AUDIT_2026-07-16.md) for the active, comprehensive source of truth regarding the platform audit and security hardening roadmap.
+
 Updated: 2026-06-06
 
 This is the living run-to-completion checklist for the customer store, admin dashboard, API, database, Docker runtime, and deployment preparation. Items marked `DONE` have code and local evidence. Items marked `VERIFY` are implemented but still need an isolated end-to-end pass. Items marked `TODO` still need code. Items marked `EXTERNAL` require a production account, credential, or business decision after the local adapter is complete.

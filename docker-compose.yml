@@ -2,17 +2,25 @@ services:
   mongo:
     image: mongo:7.0
     container_name: pharmacy-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27018:27017"
     volumes:
       - pharmacy-mongo-data:/data/db
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"try { rs.status().ok } catch { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: '127.0.0.1:27017' }] }).ok }\""]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  clamav:
+    image: clamav/clamav:latest
+    container_name: pharmacy-clamav
+    ports:
+      - "3310:3310"
+    restart: unless-stopped
 
   api:
     build:
@@ -26,8 +34,10 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=5000
-      - MONGODB_URI=mongodb://mongo:27017/pharmacy
-      - LOCAL_MONGODB_URI=mongodb://mongo:27017/pharmacy
+      - MONGODB_URI=mongodb://mongo:27017/pharmacy?replicaSet=rs0
+      - LOCAL_MONGODB_URI=mongodb://mongo:27017/pharmacy?replicaSet=rs0
+      - CLAMD_HOST=clamav
+      - CLAMD_PORT=3310
       - API_PUBLIC_URL=http://localhost:5001
       - INVOICE_VERIFY_BASE_URL=http://localhost:5001/api/invoices/verify
       - STORE_CLIENT_URL=http://localhost:3000

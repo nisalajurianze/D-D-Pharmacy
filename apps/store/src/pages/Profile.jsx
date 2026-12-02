@@ -25,13 +25,15 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import { api, uploadFile } from "../lib/api.js";
 import { useToast } from "../context/ToastContext.jsx";
+import { formatCurrency } from "../lib/formatters.js";
 
 const profileTabs = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
   { key: "orders", label: "Orders", icon: ShoppingBag },
   { key: "saved", label: "Saved", icon: Heart },
   { key: "settings", label: "Settings", icon: Settings },
-  { key: "support", label: "Support", icon: MessageCircle }
+  { key: "support", label: "Support", icon: MessageCircle },
+  { key: "privacy", label: "Privacy Center", icon: ShieldCheck }
 ];
 
 function getBranchId(branch) {
@@ -64,10 +66,54 @@ export function Profile() {
   const [subscribing, setSubscribing] = useState(false);
   const isPushSupported = "serviceWorker" in navigator && "PushManager" in window;
 
+  const [privacyExportLoading, setPrivacyExportLoading] = useState(false);
+  const [privacyDeletionReason, setPrivacyDeletionReason] = useState("");
+  const [privacyDeletionLoading, setPrivacyDeletionLoading] = useState(false);
+
+  const handleDataExport = async () => {
+    setPrivacyExportLoading(true);
+    try {
+      const data = await api("/customer/data-export");
+      const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(data, null, 2))}`;
+      const downloadAnchor = document.createElement("a");
+      downloadAnchor.setAttribute("href", jsonString);
+      downloadAnchor.setAttribute("download", `DD_Pharmacy_Data_Export.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      showToast("Data export generated and downloaded successfully.", "success");
+    } catch (err) {
+      showToast(err.message || "Failed to export data.", "error");
+    } finally {
+      setPrivacyExportLoading(false);
+    }
+  };
+
+  const handleAccountDeletionSubmit = async (e) => {
+    e.preventDefault();
+    if (!window.confirm("Are you absolutely sure you want to request account deletion? This action requires administrator review and cannot be undone.")) {
+      return;
+    }
+    setPrivacyDeletionLoading(true);
+    try {
+      await api("/customer/delete-request", {
+        method: "POST",
+        body: JSON.stringify({ reason: privacyDeletionReason })
+      });
+      showToast("Account deletion request submitted successfully for administrator review.", "success");
+      setPrivacyDeletionReason("");
+    } catch (err) {
+      showToast(err.message || "Failed to submit deletion request.", "error");
+    } finally {
+      setPrivacyDeletionLoading(false);
+    }
+  };
+
   const [consultationDate, setConsultationDate] = useState("");
   const [consultationPreference, setConsultationPreference] = useState("Call");
   const [consultationMsg, setConsultationMsg] = useState("");
   const [consultationStatus, setConsultationStatus] = useState("");
+  const [consultations, setConsultations] = useState([]);
 
   const [selectedOrder, setSelectedOrder] = useState("");
   const [complaintMsg, setComplaintMsg] = useState("");
@@ -114,14 +160,16 @@ export function Profile() {
     Promise.all([
       api("/orders?limit=20"),
       api("/customer/loyalty-history").catch(() => ({ currentPoints: user?.loyaltyPoints || 0, entries: [] })),
-      api("/customer/referral").catch(() => null)
+      api("/customer/referral").catch(() => null),
+      api("/customer/consultations").catch(() => ({ docs: [] }))
     ])
-      .then(([data, loyaltyData, referralData]) => {
+      .then(([data, loyaltyData, referralData, consultationData]) => {
         const docs = data?.docs || [];
         setOrders(docs);
         if (docs.length > 0) setSelectedOrder(docs[0]._id);
         setLoyaltyHistory(loyaltyData || { currentPoints: user?.loyaltyPoints || 0, entries: [] });
         setReferral(referralData);
+        setConsultations(Array.isArray(consultationData) ? consultationData : (consultationData?.docs || []));
       })
       .catch(() => setOrders([]))
       .finally(() => setLoadingOrders(false));
@@ -323,7 +371,7 @@ export function Profile() {
       return;
     }
     try {
-      await api("/customer/consultations", {
+      const created = await api("/customer/consultations", {
         method: "POST",
         body: JSON.stringify({
           name: user?.name || "Customer",
@@ -333,6 +381,7 @@ export function Profile() {
           preference: consultationPreference
         })
       });
+      if (created?._id) setConsultations((prev) => [created, ...prev]);
       setConsultationStatus("Consultation requested successfully.");
       setConsultationDate("");
       setConsultationMsg("");
@@ -483,7 +532,12 @@ export function Profile() {
                   <button
                     type="button"
                     className="button ghost small"
-                    onClick={() => navigator.clipboard?.writeText(referral?.referralCode || user?.referralCode || "")}
+                    onClick={async () => {
+                      const code = referral?.referralCode || user?.referralCode || "";
+                      if (!code) return;
+                      await navigator.clipboard?.writeText(code);
+                      showToast("Referral code copied", "success");
+                    }}
                   >
                     <Copy size={14} /> Copy
                   </button>
@@ -667,6 +721,70 @@ export function Profile() {
                   <button className="button ghost full" type="submit">Submit Request</button>
                 </form>
               </section>
+              {consultations.length > 0 && (
+                <section className="form-card" style={{ marginTop: "20px" }}>
+                  <div className="panel-heading-inline">
+                    <MessageCircle size={18} />
+                    <h3>Recent Consultation Requests</h3>
+                  </div>
+                  <div className="ledger-list">
+                    {consultations.slice(0, 8).map((c) => (
+                      <div className="ledger-row" key={c._id}>
+                        <div>
+                          <strong>{c.preference || "Call"} — {c.preferredAt ? new Date(c.preferredAt).toLocaleString() : "Scheduled"}</strong>
+                          <small className="muted-text" style={{ display: "block" }}>{c.message}</small>
+                        </div>
+                        <span className="status-chip">{c.status || "Pending"}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+
+          {activeTab === "privacy" && (
+            <>
+              <PanelTitle eyebrow="GDPR Privacy Center" title="Manage your personal data" />
+              <section className="cta-split">
+                <div className="form-card">
+                  <span className="eyebrow">Data Portability</span>
+                  <h3>Export Personal Data</h3>
+                  <p className="text-muted" style={{ marginBottom: "1rem" }}>
+                    Download a complete copy of your registered personal information (profile, orders, and consultations) in standard JSON format.
+                  </p>
+                  <button
+                    className="button primary full"
+                    onClick={handleDataExport}
+                    disabled={privacyExportLoading}
+                  >
+                    {privacyExportLoading ? "Generating Export..." : "Download Data Export"}
+                  </button>
+                </div>
+
+                <form className="form-card" onSubmit={handleAccountDeletionSubmit}>
+                  <span className="eyebrow">Danger Zone</span>
+                  <h3>Request Account Deletion</h3>
+                  <p className="text-muted" style={{ marginBottom: "1rem" }}>
+                    Request permanent erasure of your account details. This request is queued for administrator verification and compliance review.
+                  </p>
+                  <label>
+                    Reason for deletion
+                    <textarea
+                      placeholder="Please let us know why you are leaving (optional)..."
+                      value={privacyDeletionReason}
+                      onChange={(e) => setPrivacyDeletionReason(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="button danger full"
+                    type="submit"
+                    disabled={privacyDeletionLoading}
+                  >
+                    {privacyDeletionLoading ? "Submitting Request..." : "Request Permanent Deletion"}
+                  </button>
+                </form>
+              </section>
             </>
           )}
         </div>
@@ -721,7 +839,7 @@ function OrdersList({ orders, loading }) {
             <div className="status-chip">{order.payment?.status || "Pending"}</div>
           </div>
           <div className="cart-price">
-            <strong>Rs. {order.total?.toLocaleString()}</strong>
+            <strong>{formatCurrency(order.total)}</strong>
           </div>
         </Link>
       ))}

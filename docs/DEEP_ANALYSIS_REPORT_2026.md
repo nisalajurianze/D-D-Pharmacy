@@ -1,4 +1,8 @@
 # Premium Pharmacy Platform — Deep Analysis Report
+
+> [!WARNING]
+> **DEPRECATED:** This document is outdated. Please refer to [FULL_PROJECT_DEEP_AUDIT_2026-07-16.md](file:///D:/Projects/D&D%20Pharmacy/docs/FULL_PROJECT_DEEP_AUDIT_2026-07-16.md) for the active, comprehensive source of truth regarding the platform audit and security hardening roadmap.
+
 > **Date:** 2026-07-02  
 > **Scope:** API Backend, Store Frontend, Admin Dashboard, Mobile App, Infrastructure  
 > **Audited Files:** ~120 source files, 27 models, 12 controllers, 8 route files, 7 middleware, 5 services, 19 store pages, 22 admin pages, 3 CSS files, Docker configs, CI/CD

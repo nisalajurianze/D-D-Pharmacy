@@ -166,6 +166,19 @@ export const listPrescriptions = asyncHandler(async (req, res) => {
   res.json({ success: true, data: paginatedResponse({ docs, total, page, limit }) });
 });
 
+export const getPrescription = asyncHandler(async (req, res) => {
+  const prescription = await PrescriptionRequest.findById(req.params.id)
+    .populate("customer assignedTo linkedOrder", "name email phone orderNumber status")
+    .populate("ocrAssist.suggestedMatches.product", "name slug sku price stockQuantity stockStatus");
+  if (!prescription) throw new ApiError(404, "Prescription request not found");
+
+  if (req.user.role === "Customer" && String(prescription.customer?._id || prescription.customer) !== String(req.user._id)) {
+    throw new ApiError(403, "You do not have access to this prescription request");
+  }
+
+  res.json({ success: true, data: prescription });
+});
+
 export const updatePrescription = asyncHandler(async (req, res) => {
   const prescription = await PrescriptionRequest.findById(req.params.id).populate("customer", "email");
   if (!prescription) throw new ApiError(404, "Prescription request not found");
@@ -214,7 +227,7 @@ export const updatePrescription = asyncHandler(async (req, res) => {
   }
   await prescription.save();
 
-  if (prescription.customer && body.status) {
+  if (prescription.customer && body.status && body.status !== previous) {
     await createNotification({
       recipient: prescription.customer._id,
       type: "prescription_status_updated",

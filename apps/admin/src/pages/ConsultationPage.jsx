@@ -4,7 +4,7 @@ import { Modal, Drawer } from "../components/ModalDrawer.jsx";
 import { Plus, Calendar, Phone, MessageSquare, Check, Send, Ban, Clock } from "lucide-react";
 
 const ST = ["Requested", "Approved", "Rejected", "Rescheduled", "Completed"];
-const PREF = ["Call", "Chat"];
+const PREF = ["Call", "Video", "Chat", "In-Person"];
 
 function S(t) { return (t || "").toLowerCase().replace(/\s+/g, "-"); }
 
@@ -43,6 +43,7 @@ export function ConsultationPage() {
     preferredAt: "", assignedTo: "", adminReply: "", status: "Requested",
   });
   const [staff, setStaff] = useState([]);
+  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
 
@@ -65,7 +66,12 @@ export function ConsultationPage() {
   }
 
   async function loadStaff() {
-    try { const d = await api("/admin/users?limit=200"); setStaff(d.docs || []); } catch { setStaff([]); }
+    try {
+      const d = await api("/admin/users?limit=200");
+      setStaff((d.docs || []).filter((u) => ["Pharmacist / Staff", "Admin", "Super Admin"].includes(u.role)));
+    } catch {
+      setStaff([]);
+    }
   }
 
   function openCreate() {
@@ -109,10 +115,13 @@ export function ConsultationPage() {
   }
 
   async function handleSave() {
+    if (saving) return;
     if (!form.name.trim()) { setFormError("Name is required."); return; }
     if (!form.phone.trim()) { setFormError("Phone is required."); return; }
+    setSaving(true);
+    setFormError("");
     try {
-      const payload = { ...form, preferredAt: form.preferredAt || undefined };
+      const payload = { ...form, assignedTo: form.assignedTo || undefined, preferredAt: form.preferredAt || undefined };
       if (mode === "create") {
         await api("/admin/consultations", { method: "POST", body: JSON.stringify(payload) });
         setFormSuccess("Consultation request created.");
@@ -121,8 +130,9 @@ export function ConsultationPage() {
         setFormSuccess("Updated.");
       }
       loadConsultations();
-      setQuery("");
+      setModalOpen(false);
     } catch (err) { setFormError(err.message || "Save failed."); }
+    finally { setSaving(false); }
   }
 
   function displayDate(c) { return c?.preferredAt ? new Date(c.preferredAt).toLocaleString() : "Not set"; }
@@ -143,9 +153,9 @@ export function ConsultationPage() {
       </div>
 
       <div className="resource-toolbar">
-        <div className="search-field"><input placeholder="Search name, phone…" value={query} onChange={e => setQuery(e.target.value)} /></div>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All statuses</option>{ST.map(s => <option key={s} value={s}>{s}</option>)}</select>
-        <select value={viewMode} onChange={e => setViewMode(e.target.value)}><option value="list">List view</option><option value="calendar">Calendar view</option></select>
+        <div className="search-field"><input aria-label="Search consultations by name or phone" placeholder="Search name, phone…" value={query} onChange={e => setQuery(e.target.value)} /></div>
+        <select aria-label="Filter consultations by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All statuses</option>{ST.map(s => <option key={s} value={s}>{s}</option>)}</select>
+        <select aria-label="Consultation view" value={viewMode} onChange={e => setViewMode(e.target.value)}><option value="list">List view</option><option value="calendar">Calendar view</option></select>
         <button className="button ghost" onClick={() => { setQuery(""); setStatusFilter(""); }}>Reset</button>
         <button className="button primary" onClick={openCreate}><Plus size={16} /> New request</button>
       </div>
@@ -196,7 +206,7 @@ export function ConsultationPage() {
                   <td data-label="Phone">{c.phone}</td>
                   <td data-label="Preference"><span className={`status-chip ${c.preference === "Call" ? "under-review" : ""}`}>{c.preference}</span></td>
                   <td data-label="Preferred time">{displayDate(c)}</td>
-                  <td data-label="Assigned to">{typeof c.assignedTo === "object" ? c.assignedTo.name : "—"}</td>
+                  <td data-label="Assigned to">{c.assignedTo && typeof c.assignedTo === "object" ? c.assignedTo.name : "—"}</td>
                   <td data-label="Status"><span className={`status-chip ${S(c.status)}`}>{c.status}</span></td>
                   <td data-label="Actions">
                     <div className="action-buttons">

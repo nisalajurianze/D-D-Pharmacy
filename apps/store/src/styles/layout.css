@@ -207,7 +207,7 @@
     bottom: 10px;
     z-index: 88;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 4px;
     min-height: calc(66px + env(safe-area-inset-bottom));
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
@@ -392,19 +392,16 @@
   }
 
   .nav-actions {
-    position: fixed;
-    right: 10px;
-    top: 58px;
-    z-index: 105;
+    position: static;
     gap: 4px;
     margin-left: auto !important;
     transform: none;
   }
 
   .nav-actions .icon-button {
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px;
   }
 
   .nav-actions button[aria-label="Search"],
@@ -3099,10 +3096,12 @@ body.drawer-locked {
   z-index: 1200;
   display: flex;
   justify-content: flex-end;
-  background: rgba(5, 10, 18, 0.42);
+  background: rgba(5, 10, 18, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms var(--ease);
+  transition: opacity 200ms var(--ease);
 }
 
 .mini-cart-overlay.is-open {
@@ -3144,6 +3143,43 @@ body.drawer-locked {
 .mini-cart-header h2 {
   margin: 6px 0 0;
   font-size: 1.45rem;
+}
+
+.mini-cart-shipping-bar {
+  padding: 12px 14px;
+  margin: 12px 0 4px 0;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.shipping-bar-text {
+  font-size: 0.82rem;
+  color: var(--ink);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shipping-bar-text strong {
+  color: var(--accent);
+}
+
+.shipping-progress-track {
+  width: 100%;
+  height: 6px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.shipping-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d4a017, #f59e0b);
+  border-radius: 999px;
+  transition: width 350ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .mini-cart-items {
@@ -3377,6 +3413,26 @@ body.drawer-locked {
   margin: 0 0 20px;
 }
 
+.health-tip-filters button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 850;
+  transition: border-color 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease);
+}
+
+.health-tip-filters button:hover,
+.health-tip-filters button:focus-visible,
+.health-tip-filters button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+  outline: none;
+}
+
 .reading-time {
   display: inline-flex;
   width: fit-content;
@@ -3394,12 +3450,26 @@ body.drawer-locked {
   }
 
   .mini-cart-drawer {
+    position: relative;
     width: 100%;
     height: min(88vh, 720px);
-    padding: 16px 14px calc(92px + env(safe-area-inset-bottom));
+    padding: 22px 14px calc(92px + env(safe-area-inset-bottom));
     border-left: 0;
     border-radius: 24px 24px 0 0;
     transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .mini-cart-drawer::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border);
   }
 
   .mini-cart-overlay.is-open .mini-cart-drawer {
@@ -3836,9 +3906,43 @@ body:has(.filters-panel.is-open) .bottom-tab-bar {
   .hero-product-slider {
     position: relative;
     right: auto;
-    bottom: auto;
-    width: min(520px, 38vw);
-    height: min(420px, 45vh);
-    margin: 86px 0 0 auto;
   }
+}
+
+/* Responsive two-column form utility & shared callouts */
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.form-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px solid color-mix(in oklab, var(--accent) 32%, var(--line));
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.article-card img,
+.category-tile img {
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  object-fit: cover;
+}
+
+.chat-bubble.mine small {
+  color: color-mix(in oklab, var(--accent-ink) 80%, transparent);
 }

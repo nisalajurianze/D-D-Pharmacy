@@ -24,7 +24,12 @@ try {
 
   await mongoose.connect(mongoUri);
   const { autoSeedDevData } = await import('../../api/src/scripts/autoSeed.js');
+  const { Product } = await import('../../api/src/models/Product.js');
   await autoSeedDevData();
+  await Product.updateMany(
+    { 'images.0': { $exists: true } },
+    { $set: { 'images.$[].url': '/placeholder.svg' } }
+  );
 
   const { app } = await import('../../api/src/app.js');
   const { initializeRealtime, closeRealtime } = await import('../../api/src/services/realtimeService.js');

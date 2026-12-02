@@ -53,4 +53,7 @@ jobs:
         run: node node_modules/playwright/cli.js install --with-deps chromium
 
       - name: Run Browser Smoke Tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --grep-invert "Visual Audit Crawler"
+
+      - name: Run Browser Route Audit
+        run: npm run test:e2e -- crawler.spec.js --project=chromium --retries=0

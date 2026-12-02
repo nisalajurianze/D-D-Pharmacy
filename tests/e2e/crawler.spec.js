@@ -242,6 +242,9 @@ test.describe("144-Case Visual Audit Crawler", () => {
     console.log("AUDIT_SUMMARY", JSON.stringify(summary, null, 2));
 
     const criticalErrorCount = summary.navigationErrors + summary.pageErrors + summary.overflow + summary.brokenImages + summary.duplicateIds + summary.redirectsToLogin;
-    expect(criticalErrorCount).toBe(0);
+    const brokenImages = results.flatMap(({ app, viewport, route, brokenImages: urls = [] }) =>
+      urls.map((url) => `${app}:${viewport} ${route} ${url}`)
+    );
+    expect(criticalErrorCount, brokenImages.join("\n")).toBe(0);
   });
 });

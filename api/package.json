@@ -14,7 +14,7 @@
     "db:drill": "node src/scripts/recoveryDrill.js",
     "perf:budget": "node src/scripts/loadTest.js",
     "lint": "node --check src/server.js",
-    "test": "node --test tests/**/*.test.js"
+    "test": "node --test"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -32,6 +32,16 @@ jobs:
 
       - name: Run API Tests
         run: npm test --workspace @pharmacy/api
+        env:
+          NODE_ENV: test
+          MONGODB_URI: mongodb://127.0.0.1:27017/pharmacy-test
+          JWT_SECRET: ci-test-only-secret-never-used-outside-the-api-test-process-00000000
+          STORE_CLIENT_URL: http://localhost:5173
+          ADMIN_CLIENT_URL: http://localhost:5174
+          CLOUDINARY_CLOUD_NAME: test
+          CLOUDINARY_API_KEY: test
+          CLOUDINARY_API_SECRET: test
+          RESEND_API_KEY: test
 
       - name: Build Store App
         run: npm run build --workspace @pharmacy/store

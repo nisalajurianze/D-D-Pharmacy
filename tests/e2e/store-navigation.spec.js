@@ -49,7 +49,8 @@ test.describe('Store Page Navigation', () => {
 
   test('Navigation bar is visible on home page', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('nav')).toBeVisible();
+    const brandLink = page.getByRole('navigation').getByRole('link', { name: 'Premium Pharmacy home' });
+    await expect(brandLink).toBeVisible();
   });
 
   test('Footer is visible on home page', async ({ page }) => {
